@@ -75,7 +75,7 @@ func testClient(srv *httptest.Server, clk *clock, ixs ...Indexer) (*Client, *mem
 
 var q = Query{Type: "movie", TmdbID: 1, ImdbID: "tt0133093", Year: 1999, Titles: []string{"M"}}
 
-// Failures back off as Prowlarr does: 1m after the first, escalating after
+// Failures back off: 1m after the first, escalating after
 // the startup grace, cleared step by step by successes.
 func TestBackoff(t *testing.T) {
 	fail := true

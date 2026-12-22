@@ -1,5 +1,5 @@
 // Package indexer reads releases from Newznab indexers, as Sonarr and Radarr
-// do, with each indexer's limits and backoff (SPEC M9, after Prowlarr).
+// do, with each indexer's limits and backoff (SPEC M9).
 package indexer
 
 import (
@@ -21,7 +21,7 @@ import (
 	"ratatosk/internal/metrics"
 )
 
-// Prowlarr's default app sync categories (Applications/{Sonarr,Radarr}Settings).
+// The Newznab categories searched for each kind.
 var (
 	SeriesCategories = []int{5000, 5010, 5020, 5030, 5040, 5045, 5050, 5090}
 	AnimeCategories  = []int{5070}

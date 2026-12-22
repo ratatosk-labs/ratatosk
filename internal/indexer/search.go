@@ -167,7 +167,7 @@ func requests(e capsEntry, q Query) [][]request {
 			return nil
 		}
 		abs := fmt.Sprintf("%02d", q.Absolute)
-		// AnimeStandardFormatSearch, always on (Prowlarr syncs it on): also by season and episode.
+		// AnimeStandardFormatSearch, always on: also by season and episode.
 		std := q.Season > 0 && q.Episode > 0 && tv["season"] && tv["ep"]
 		se := vals("season", seasonParam(q.Season), "ep", strconv.Itoa(q.Episode))
 		reqs := idReq(animeCats, vals("q", abs))

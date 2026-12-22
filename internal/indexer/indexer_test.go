@@ -20,7 +20,7 @@ const caps = `<?xml version="1.0" encoding="UTF-8"?>
 func item(n int, at time.Time) string {
 	return fmt.Sprintf(`<item><title>Show.S01E%02d.1080p.WEB-DL-GRP</title><guid>g%d</guid>
 <link>http://x/%d</link><comments>http://x/details/%d#comments</comments><pubDate>%s</pubDate>
-<enclosure url="http://prowlarr/1/download?id=%d" length="999" type="application/x-nzb"/>
+<enclosure url="http://indexer/1/download?id=%d" length="999" type="application/x-nzb"/>
 <newznab:attr name="size" value="%d"/><newznab:attr name="tvdbid" value="81189"/><newznab:attr name="imdb" value="903747"/>
 <newznab:attr name="haspretime" value="1"/><newznab:attr name="category" value="5040"/></item>`, n, n, n, n, at.Format(time.RFC1123Z), n, 1000+n)
 }
@@ -38,7 +38,7 @@ func TestParseFeed(t *testing.T) {
 	}
 	r := rs[0]
 	if len(rs) != 1 || r.Title != "Show.S01E01.1080p.WEB-DL-GRP" || r.Size != 1001 || !r.PublishDate.Equal(at) ||
-		r.DownloadURL != "http://prowlarr/1/download?id=1" || r.InfoURL != "http://x/details/1" || r.TvdbID != 81189 ||
+		r.DownloadURL != "http://indexer/1/download?id=1" || r.InfoURL != "http://x/details/1" || r.TvdbID != 81189 ||
 		r.ImdbID != "tt0903747" || r.IndexerFlags != FlagScene || r.GUID != "g1" {
 		t.Errorf("%+v", rs)
 	}

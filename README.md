@@ -1,7 +1,8 @@
 # ratatosk
 
-A small, self-hosted replacement for Sonarr + Radarr + Prowlarr: track movies and series, find NZB
-releases on your Newznab indexers, score them with TRaSH Guides, send them to SABnzbd/NZBGet, import the results.
+Your media, made small: a self-hosted manager for movies, series and anime from usenet. It finds NZB
+releases on your Newznab indexers, scores them with TRaSH Guides, sends them to SABnzbd or NZBGet and
+imports the results.
 
 **Status:** early development.
 

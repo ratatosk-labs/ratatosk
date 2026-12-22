@@ -288,8 +288,7 @@ func grabScore(p *cf.Profile, kind string, g Grab, original string) int {
 	return p.Score(cf.Match(p.Formats, cf.Input{Release: r, Languages: g.Languages, OriginalLanguage: original, Size: g.Size}))
 }
 
-// seriesLanguages is AggregateLanguages (no indexer multi-language settings:
-// Prowlarr does not sync them).
+// seriesLanguages is AggregateLanguages (no indexer multi-language settings).
 func (e *Engine) seriesLanguages(d *Decision, r *parse.Result) []string {
 	langs := slices.Clone(r.Languages)
 	if len(d.Release.Languages) > 0 {

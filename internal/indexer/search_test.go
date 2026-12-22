@@ -53,7 +53,7 @@ func TestSearchRequests(t *testing.T) {
 			"cat=5000%2C5040&ep=03%2F04&season=2026&t=tvsearch&tvdbid=1 || "},
 		{"anime", full, Query{Type: "anime", Anime: true, TvdbID: 1, Absolute: 7, Titles: []string{"Kaiju No. 8"}},
 			"cat=5070&q=07&t=tvsearch&tvdbid=1 | cat=5070&q=Kaiju+No+8+07&t=search"},
-		// Anime standard format search is always on (owner decision; Prowlarr syncs it on).
+		// Anime standard format search is always on (owner decision).
 		{"anime standard format", full, Query{Type: "anime", Anime: true, TvdbID: 1, Season: 1, Episode: 7, Absolute: 7, Titles: []string{"Kaiju No. 8"}},
 			"cat=5070&q=07&t=tvsearch&tvdbid=1 | cat=5070&ep=7&season=1&t=tvsearch&tvdbid=1 | cat=5070&q=Kaiju+No+8+07&t=search | cat=5070&ep=7&q=Kaiju+No+8&season=1&t=tvsearch"},
 		{"anime standard format needs season and ep", capsWith("q", "q,tvdbid", "-"), Query{Type: "anime", Anime: true, TvdbID: 1, Season: 1, Episode: 7, Absolute: 7, Titles: []string{"Kaiju No. 8"}},

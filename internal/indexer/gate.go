@@ -65,7 +65,7 @@ type Requests interface {
 	IndexerRequests(ctx context.Context, indexer string, kinds []string, since time.Time) (int, time.Time, error)
 }
 
-// backoff is Prowlarr's EscalationBackOff.Periods.
+// backoff is the pause after each consecutive failure.
 var backoff = []time.Duration{0, time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour,
 	3 * time.Hour, 6 * time.Hour, 12 * time.Hour, 24 * time.Hour}
 
@@ -290,8 +290,7 @@ func newznabFailure(code int, desc string) *failure {
 	return f
 }
 
-// record logs a finished request and moves the backoff (Prowlarr's
-// RecordSuccess and RecordFailure). Grabs are counted but do not pause.
+// record logs a finished request and moves the backoff. Grabs are counted but do not pause.
 func (c *Client) record(ctx context.Context, ix Indexer, kind string, start time.Time, err error) {
 	now := c.now()
 	if c.Requests != nil {

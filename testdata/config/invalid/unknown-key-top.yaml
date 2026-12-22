@@ -1,13 +1,13 @@
 # typo in a top-level key
-# want: field prowlar not found
+# want: field indexer not found
 server:
   publicURL: https://ratatosk.example.com
 auth:
   issuer: https://id.example.com
   clientID: ratatosk
   adminGroup: ratatosk_admins
-prowlar:
-  url: http://prowlarr:9696
+indexer:
+  rssInterval: 15m
 clients:
   - name: sab
     type: sabnzbd

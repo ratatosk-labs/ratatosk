@@ -69,9 +69,6 @@ func (c *Config) validate() []error {
 		add("auth.mode", "must be local, oidc or none, got %q", c.Auth.Mode)
 	}
 
-	if c.Prowlarr != nil {
-		add("prowlarr", "Prowlarr is no longer used: list the indexers under indexers.list (name, url, priority; keys in RATATOSK_INDEXER_<NAME>_API_KEY or on the Status page)")
-	}
 	positive("indexers.rssInterval", c.Indexers.RSSInterval, c.Indexers.RSSInterval > 0)
 	// both or neither: without them ratatosk manages the library and downloads nothing
 	if len(c.Indexers.List) > 0 && len(c.Clients) == 0 {

@@ -20,7 +20,6 @@ type Config struct {
 	Server      Server             `yaml:"server"`
 	Auth        Auth               `yaml:"auth"`
 	Indexers    Indexers           `yaml:"indexers"`
-	Prowlarr    any                `yaml:"prowlarr"` // replaced by indexers: only read to say so
 	Clients     []Client           `yaml:"clients"`
 	Paths       Paths              `yaml:"paths"`
 	Trash       Trash              `yaml:"trash"`
@@ -84,7 +83,7 @@ type Indexer struct {
 	Libraries []string `yaml:"libraries,omitempty"`
 }
 
-// Limits on one indexer, counted over a rolling window as Prowlarr does.
+// Limits on one indexer, counted over a rolling window.
 type Limits struct {
 	Queries int           `yaml:"queries"` // RSS and search requests per window; 0: none
 	Grabs   int           `yaml:"grabs"`   // NZB fetches per window; 0: none

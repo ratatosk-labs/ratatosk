@@ -51,7 +51,7 @@ func rssSetup(t *testing.T) (*RSS, *store.Store) {
 	pub := time.Now().Add(-time.Hour).UTC().Format(time.RFC1123Z)
 	item := func(title string, size int64) string {
 		return fmt.Sprintf(`<item><title>%s</title><guid>%s</guid><pubDate>%s</pubDate>
-<enclosure url="http://prowlarr/1/download?t=%s" length="%d" type="application/x-nzb"/></item>`, title, title, pub, title, size)
+<enclosure url="http://indexer/1/download?t=%s" length="%d" type="application/x-nzb"/></item>`, title, title, pub, title, size)
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {

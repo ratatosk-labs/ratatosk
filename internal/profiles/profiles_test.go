@@ -105,7 +105,7 @@ type env struct {
 }
 
 func testEnv(k string) string {
-	return map[string]string{"RATATOSK_PROWLARR_API_KEY": "p", "RATATOSK_CLIENT_SAB_API_KEY": "s", "RATATOSK_OIDC_CLIENT_SECRET": "o"}[k]
+	return map[string]string{"RATATOSK_INDEXER_MAIN_API_KEY": "p", "RATATOSK_CLIENT_SAB_API_KEY": "s", "RATATOSK_OIDC_CLIENT_SECRET": "o"}[k]
 }
 
 func newEnv(t *testing.T) *env {
