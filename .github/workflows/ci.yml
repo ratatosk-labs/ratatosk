@@ -54,8 +54,8 @@ jobs:
           name: web
           path: web/dist/app
 
-  # ko builds the image without docker. v1.2.3 tags publish 1.2.3; main publishes
-  # sha-<short> and latest; pull requests build without pushing.
+  # ko builds the image without docker. A v1.2.3 tag publishes 1.2.3 and latest (the newest
+  # release); main publishes sha-<short> and dev; pull requests build without pushing.
   image:
     needs: [test, web]
     runs-on: ubuntu-latest
@@ -87,8 +87,8 @@ jobs:
         run: |
           set -euo pipefail
           case "$GITHUB_REF" in
-            refs/tags/v*) tag="${GITHUB_REF#refs/tags/v}" ;;
-            *)            tag="sha-${GITHUB_SHA:0:7}"; extra=",latest" ;;
+            refs/tags/v*) tag="${GITHUB_REF#refs/tags/v}"; extra=",latest" ;;
+            *)            tag="sha-${GITHUB_SHA:0:7}"; extra=",dev" ;;
           esac
           export VERSION="$tag"
           # links the image to this repo on GitHub (its Packages list)
