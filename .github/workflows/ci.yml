@@ -91,8 +91,10 @@ jobs:
             *)            tag="sha-${GITHUB_SHA:0:7}"; extra=",latest" ;;
           esac
           export VERSION="$tag"
+          # links the image to this repo on GitHub (its Packages list)
+          label="org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
           if [ "$EVENT" != "push" ]; then
-            ko build --sbom=none --bare --push=false --tags "$tag" ./cmd/ratatosk
+            ko build --sbom=none --bare --push=false --tags "$tag" --image-label "$label" ./cmd/ratatosk
             exit 0
           fi
-          ko build --sbom=none --bare --tags "$tag${extra:-}" ./cmd/ratatosk
+          ko build --sbom=none --bare --tags "$tag${extra:-}" --image-label "$label" ./cmd/ratatosk
