@@ -903,7 +903,7 @@ func TestAddFromUnknownFolder(t *testing.T) {
 
 	var unknown []unknownEntry
 	e.ok("GET", "/api/library/unknown", nil, &unknown)
-	want := []unknownEntry{{Path: filepath.Join(e.dir, "anime", "Frieren [tvdbid-424536]"), Kind: "anime", Term: "tvdb:424536"},
+	want := []unknownEntry{{Path: filepath.Join(e.dir, "anime", "Frieren [tvdbid-424536]"), Kind: "anime", Term: "tvdb:424536", TvdbID: 424536},
 		{Path: dir, Kind: "movie", Term: "Suzume (2022)"}}
 	if fmt.Sprint(unknown) != fmt.Sprint(want) {
 		t.Fatalf("unknown %+v", unknown)
@@ -936,6 +936,121 @@ func TestAddFromUnknownFolder(t *testing.T) {
 			t.Errorf("path %s: %d", p, code)
 		}
 	}
+}
+
+func TestFolderIDs(t *testing.T) {
+	for _, c := range []struct {
+		name, kind string
+		tvdb, tmdb int
+	}{
+		{"The Show (2024) [tvdbid-77]", "series", 77, 0},
+		{"The Show {tmdb-1077} [tvdb-77]", "series", 77, 1077},
+		{"The Film (2024) [tmdbid-603]", "movie", 0, 603},
+		{"The Film (2024) [tvdbid-9]", "movie", 0, 0},
+		{"The Show (2024)", "series", 0, 0},
+	} {
+		if tv, tm := folderIDs(c.name, c.kind); tv != c.tvdb || tm != c.tmdb {
+			t.Errorf("%s: %d %d", c.name, tv, tm)
+		}
+	}
+}
+
+// Library import adds identified folders in one task: only what is on disk is
+// monitored, nothing is searched, and unidentified folders are refused.
+func TestLibraryImport(t *testing.T) {
+	e := newEnv(t)
+	show := filepath.Join(e.dir, "tv", "The Show (2024) [tvdbid-77]")
+	os.MkdirAll(filepath.Join(show, "Season 01"), 0o755)
+	for n := 1; n <= 2; n++ {
+		os.WriteFile(filepath.Join(show, "Season 01", fmt.Sprintf("The.Show.S01E0%d.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv", n)), make([]byte, 10), 0o644)
+	}
+	film := filepath.Join(e.dir, "movies", "The Film (2024) {tmdb-603}")
+	os.MkdirAll(film, 0o755)
+	os.WriteFile(filepath.Join(film, "The.Film.2024.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"), make([]byte, 10), 0o644)
+	mystery := filepath.Join(e.dir, "movies", "Mystery")
+	os.MkdirAll(mystery, 0o755)
+
+	var unknown []unknownEntry
+	e.ok("GET", "/api/library/unknown", nil, &unknown)
+	ids := map[string][2]int{}
+	for _, u := range unknown {
+		ids[u.Path] = [2]int{u.TvdbID, u.TmdbID}
+	}
+	if ids[show] != [2]int{77, 0} || ids[film] != [2]int{0, 603} || ids[mystery] != [2]int{} {
+		t.Fatalf("unknown %+v", unknown)
+	}
+
+	for _, body := range [][]map[string]any{{{"path": mystery}}, {{"path": "/etc", "tmdbId": 1}}, {}} {
+		if code := e.do("admin", "POST", "/api/library/import", body, nil); code != 400 {
+			t.Errorf("import %v: %d", body, code)
+		}
+	}
+
+	var task Task
+	e.ok("POST", "/api/library/import", []map[string]any{{"path": show, "tvdbId": 77}, {"path": film, "tmdbId": 603}}, &task)
+	waitTask(t, e, task.ID)
+
+	var items []struct {
+		ID        int64
+		Kind      string
+		Monitored bool
+	}
+	e.ok("GET", "/api/items", nil, &items)
+	if len(items) != 2 {
+		t.Fatalf("items %+v", items)
+	}
+	for _, it := range items {
+		var d itemDetail
+		e.ok("GET", fmt.Sprintf("/api/items/%d", it.ID), nil, &d)
+		if !d.Monitored {
+			t.Errorf("%s not monitored", d.Title)
+		}
+		if it.Kind == "movie" {
+			if d.Path != film || len(d.Files) != 1 {
+				t.Errorf("movie %+v", d)
+			}
+			continue
+		}
+		got := map[string]bool{}
+		for _, s := range d.Seasons {
+			got[fmt.Sprintf("S%d", s.Number)] = s.Monitored
+			for _, ep := range s.Episodes {
+				got[fmt.Sprintf("S%dE%d", ep.Season, ep.Number)] = ep.Monitored
+			}
+		}
+		want := map[string]bool{"S1": true, "S1E1": true, "S1E2": true, "S1E3": false, "S2": false, "S2E1": false}
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("monitoring %v", got)
+		}
+	}
+	var q []any
+	e.ok("GET", "/api/queue", nil, &q)
+	if len(q) != 0 {
+		t.Errorf("import searched: queue %v", q)
+	}
+
+	// A folder whose series is already in the library fails alone; the task says so.
+	again := filepath.Join(e.dir, "tv", "The Show again [tvdbid-77]")
+	os.MkdirAll(again, 0o755)
+	e.ok("POST", "/api/library/import", []map[string]any{{"path": again, "tvdbId": 77}}, &task)
+	if done := waitTask(t, e, task.ID); !strings.Contains(done.Error, "1 failed") {
+		t.Errorf("duplicate: %+v", done)
+	}
+}
+
+func waitTask(t *testing.T, e *env, id int64) Task {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		var a struct{ Tasks []Task }
+		e.ok("GET", "/api/activity", nil, &a)
+		for _, tk := range a.Tasks {
+			if tk.ID == id && tk.Finished != nil {
+				return tk
+			}
+		}
+	}
+	t.Fatalf("task %d did not finish", id)
+	return Task{}
 }
 
 func TestQueueSummary(t *testing.T) {

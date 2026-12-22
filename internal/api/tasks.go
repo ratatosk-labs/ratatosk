@@ -33,6 +33,11 @@ type tasks struct {
 
 // start runs fn in the background as a task and returns it.
 func (s *Server) start(u auth.User, label string, target *scheduler.Target, fn func(ctx context.Context) (string, error)) Task {
+	return s.startFor(u, label, target, 15*time.Minute, fn)
+}
+
+// startFor is start with its own time limit, for long tasks.
+func (s *Server) startFor(u auth.User, label string, target *scheduler.Target, limit time.Duration, fn func(ctx context.Context) (string, error)) Task {
 	s.tasks.mu.Lock()
 	s.tasks.next++
 	t := &Task{ID: s.tasks.next, Label: label, By: u.Name, Started: time.Now().UTC(), Target: target}
@@ -47,7 +52,7 @@ func (s *Server) start(u auth.User, label string, target *scheduler.Target, fn f
 		base = context.Background()
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(base, 15*time.Minute)
+		ctx, cancel := context.WithTimeout(base, limit)
 		defer cancel()
 		res, err := fn(ctx)
 		s.recountUnknown() // a task may have added, moved or found files

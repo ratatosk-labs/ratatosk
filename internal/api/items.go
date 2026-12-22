@@ -368,14 +368,25 @@ func (s *Server) addRef(ctx context.Context, req addRequest) (library.SeriesRef,
 }
 
 func (s *Server) addItem(r *http.Request, u auth.User) (any, error) {
-	ctx := r.Context()
 	var req addRequest
 	if err := decode(r, &req); err != nil {
 		return nil, err
 	}
+	id, err := s.add(r.Context(), u, req)
+	if err != nil {
+		return nil, err
+	}
+	if req.Search && s.Config().Downloads() {
+		s.background(u, scheduler.Target{ItemID: id})
+	}
+	return map[string]int64{"id": id}, nil
+}
+
+// add adds an item, with the files of its folder when it has one.
+func (s *Server) add(ctx context.Context, u auth.User, req addRequest) (int64, error) {
 	cfg := s.Config()
 	if off := cfg.LibraryOff(req.Kind, req.SeriesType); off != "" && (req.Kind == "series" || req.Kind == "movie") {
-		return nil, bad(off)
+		return 0, bad(off)
 	}
 	var id int64
 	switch req.Kind {
@@ -384,7 +395,7 @@ func (s *Server) addItem(r *http.Request, u auth.User) (any, error) {
 			req.SeriesType = "standard"
 		}
 		if req.SeriesType != "standard" && req.SeriesType != "daily" && req.SeriesType != "anime" {
-			return nil, bad("seriesType must be standard, daily or anime")
+			return 0, bad("seriesType must be standard, daily or anime")
 		}
 		root := cfg.Paths.Roots.Series
 		if req.SeriesType == "anime" {
@@ -394,23 +405,23 @@ func (s *Server) addItem(r *http.Request, u auth.User) (any, error) {
 			req.Profile = cfg.DefaultProfile("series", req.SeriesType)
 		}
 		if err := s.checkProfile(config.ProfileKind("series", req.SeriesType), req.Profile); err != nil {
-			return nil, err
+			return 0, err
 		}
 		path, err := existingFolder(req.Path, root, req.SeriesType)
 		if err != nil {
-			return nil, err
+			return 0, err
 		}
 		ref, err := s.addRef(ctx, req)
 		if err != nil {
-			return nil, err
+			return 0, err
 		}
 		if ref.ID <= 0 {
-			return nil, bad(ref.Provider + "Id is required")
+			return 0, bad(ref.Provider + "Id is required")
 		}
 		if path == "" {
 			m, err := s.Lib.Lookup(ctx, ref)
 			if err != nil {
-				return nil, err
+				return 0, err
 			}
 			path = filepath.Join(root, importer.SeriesFolder(cfg.Naming, importer.NameData{Title: m.Title, Year: m.Year,
 				TvdbID: m.TvdbID, TmdbID: m.TmdbID, ImdbID: m.ImdbID, Provider: ref.Provider}))
@@ -418,22 +429,22 @@ func (s *Server) addItem(r *http.Request, u auth.User) (any, error) {
 		id, err = s.Lib.AddSeries(ctx, actor(u), ref, library.SeriesOptions{Type: req.SeriesType, Profile: req.Profile,
 			Path: path, Monitored: req.Monitored})
 		if err != nil {
-			return nil, err
+			return 0, err
 		}
 	case "movie":
 		if req.Profile == "" {
 			req.Profile = cfg.Defaults.MovieProfile
 		}
 		if err := s.checkProfile("movie", req.Profile); err != nil {
-			return nil, err
+			return 0, err
 		}
 		m, err := s.Lib.Movies.Movie(ctx, req.TmdbID)
 		if err != nil {
-			return nil, err
+			return 0, err
 		}
 		path, err := existingFolder(req.Path, cfg.Paths.Roots.Movie, "movie")
 		if err != nil {
-			return nil, err
+			return 0, err
 		}
 		if path == "" {
 			path = filepath.Join(cfg.Paths.Roots.Movie, importer.MovieFolder(cfg.Naming, importer.NameData{Title: m.Title, Year: m.Year, TmdbID: m.TmdbID, ImdbID: m.ImdbID}))
@@ -441,20 +452,17 @@ func (s *Server) addItem(r *http.Request, u auth.User) (any, error) {
 		id, err = s.Lib.AddMovieFrom(ctx, actor(u), m, library.MovieOptions{Profile: req.Profile,
 			Path: path, Monitored: req.Monitored})
 		if err != nil {
-			return nil, err
+			return 0, err
 		}
 	default:
-		return nil, bad("kind must be series or movie")
+		return 0, bad("kind must be series or movie")
 	}
 	if req.Path != "" { // its files are already there
 		if _, err := s.Lib.Scan(ctx, actor(u), id); err != nil {
 			slog.Warn("scan after add", "item", id, "err", err)
 		}
 	}
-	if req.Search && s.Config().Downloads() {
-		s.background(u, scheduler.Target{ItemID: id})
-	}
-	return map[string]int64{"id": id}, nil
+	return id, nil
 }
 
 // existingFolder checks a folder an item is added with: it must already be
@@ -705,6 +713,9 @@ type unknownEntry struct {
 	Path string `json:"path"`
 	Kind string `json:"kind,omitempty"`
 	Term string `json:"term,omitempty"`
+	// the ids the folder's name carries ([tvdbid-N], {tmdb-N}, …): movies by TMDB only
+	TvdbID int `json:"tvdbId,omitempty"`
+	TmdbID int `json:"tmdbId,omitempty"`
 }
 
 var (
@@ -764,6 +775,7 @@ func (s *Server) unknownEntries(ctx context.Context) ([]unknownEntry, error) {
 		}
 		if e.Kind != "" {
 			e.Term = folderTerm(filepath.Base(p), e.Kind)
+			e.TvdbID, e.TmdbID = folderIDs(filepath.Base(p), e.Kind)
 		}
 		out = append(out, e)
 	}
@@ -789,6 +801,24 @@ func folderTerm(name, kind string) string {
 		t = folderYear.ReplaceAllString(t, "")
 	}
 	return t
+}
+
+// folderIDs reads the TVDB and TMDB ids in a folder's name; a movie folder's
+// TVDB id is ignored.
+func folderIDs(name, kind string) (tvdb, tmdb int) {
+	for _, m := range folderID.FindAllStringSubmatch(name, -1) {
+		n, err := strconv.Atoi(m[2])
+		if err != nil {
+			continue
+		}
+		switch {
+		case strings.EqualFold(m[1], "tmdb") && tmdb == 0:
+			tmdb = n
+		case strings.EqualFold(m[1], "tvdb") && tvdb == 0 && kind != "movie":
+			tvdb = n
+		}
+	}
+	return tvdb, tmdb
 }
 
 func (s *Server) reidentify(r *http.Request, u auth.User) (any, error) {

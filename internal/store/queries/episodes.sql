@@ -69,3 +69,12 @@ DELETE FROM episodes WHERE item_id = ?;
 
 -- name: DeleteEmptySeasons :exec
 DELETE FROM seasons WHERE seasons.item_id = ? AND number NOT IN (SELECT season FROM episodes WHERE episodes.item_id = seasons.item_id);
+
+-- name: MonitorEpisodesWithFiles :exec
+-- Library import: only what is on disk is monitored.
+UPDATE episodes SET monitored = (file_id IS NOT NULL) WHERE item_id = ?;
+
+-- name: MonitorSeasonsWithFiles :exec
+UPDATE seasons SET monitored = EXISTS (
+    SELECT 1 FROM episodes e WHERE e.item_id = seasons.item_id AND e.season = seasons.number AND e.file_id IS NOT NULL
+) WHERE seasons.item_id = sqlc.arg(item_id);

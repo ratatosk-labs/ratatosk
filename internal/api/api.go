@@ -137,6 +137,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	admin("POST /api/items/{id}/fail-files", s.failFiles)
 	admin("POST /api/library/rescan", s.rescanAll)
 	admin("GET /api/library/unknown", s.unknown)
+	admin("POST /api/library/import", s.libraryImport)
 	view("GET /api/files/problems", s.fileProblems)
 	view("GET /api/series/order-checks", s.orderChecks)
 

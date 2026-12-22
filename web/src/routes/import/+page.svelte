@@ -195,7 +195,7 @@
 
 	{#if unknown.length}
 		<h2 class="mt-10 text-heading font-semibold">Unknown in root folders</h2>
-		<p class="text-caption text-fg-muted">Folders and files the library does not know. Add a folder as a new item with its files, rescan an item to pick up its files, or import them here.</p>
+		<p class="text-caption text-fg-muted">Folders and files the library does not know. Add a folder as a new item with its files (or many at once on <a class="underline hover:text-fg" href="/library-import">Library import</a>), rescan an item to pick up its files, or import them here.</p>
 		<ul class="mt-3 space-y-1">
 			{#each unknown as u (u.path)}
 				<li class="flex items-center gap-2">

@@ -226,6 +226,27 @@ func (q *Queries) ListSeasons(ctx context.Context, itemID int64) ([]Season, erro
 	return items, nil
 }
 
+const monitorEpisodesWithFiles = `-- name: MonitorEpisodesWithFiles :exec
+UPDATE episodes SET monitored = (file_id IS NOT NULL) WHERE item_id = ?
+`
+
+// Library import: only what is on disk is monitored.
+func (q *Queries) MonitorEpisodesWithFiles(ctx context.Context, itemID int64) error {
+	_, err := q.db.ExecContext(ctx, monitorEpisodesWithFiles, itemID)
+	return err
+}
+
+const monitorSeasonsWithFiles = `-- name: MonitorSeasonsWithFiles :exec
+UPDATE seasons SET monitored = EXISTS (
+    SELECT 1 FROM episodes e WHERE e.item_id = seasons.item_id AND e.season = seasons.number AND e.file_id IS NOT NULL
+) WHERE seasons.item_id = ?1
+`
+
+func (q *Queries) MonitorSeasonsWithFiles(ctx context.Context, itemID int64) error {
+	_, err := q.db.ExecContext(ctx, monitorSeasonsWithFiles, itemID)
+	return err
+}
+
 const setEpisodeFile = `-- name: SetEpisodeFile :exec
 UPDATE episodes SET file_id = ? WHERE id = ?
 `
