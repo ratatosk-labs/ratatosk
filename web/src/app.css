@@ -1,0 +1,109 @@
+@import 'tailwindcss';
+@import '@pocket-id/ui/styles.css';
+@import '@fontsource-variable/space-grotesk';
+
+@source '../node_modules/@pocket-id/ui/dist';
+
+@theme {
+	--font-sans: 'Space Grotesk Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	/* Pocket ID's serif (dialog titles) too: one face throughout */
+	--font-display: var(--font-sans);
+	--text-display-l--font-weight: 600;
+	--text-display-m--font-weight: 600;
+	--text-display-s--font-weight: 600;
+
+	/* squarer than Pocket ID's 6–32px scale; round things (dots, switches, avatars) use rounded-full and stay round */
+	--radius-xs: 2px;
+	--radius-sm: 3px;
+	--radius-md: 4px;
+	--radius-lg: 5px;
+	--radius-xl: 6px;
+	--radius-2xl: 8px;
+	--radius-3xl: 10px;
+	--radius-4xl: 12px;
+}
+
+/* edda's palette (ratatosk.tv): the logo's ink and paper, warm greys; status colours stay Pocket ID's */
+:root,
+.light {
+	--paper: #f6f4ef;
+	--paper-2: #efece5;
+	--ink: #1b1f1d;
+	--ink-2: #4d524f;
+	--ink-3: #7a7f7b;
+	--rule: #ddd8ce;
+
+	--canvas: var(--paper);
+	--surface: #fbfaf7;
+	--surface-raised: #fbfaf7;
+	--surface-sunken: var(--paper-2);
+	--sidebar: var(--paper);
+	--fill-muted: color-mix(in oklab, var(--ink) 5%, var(--paper));
+	--fill-hover: color-mix(in oklab, var(--ink) 7%, var(--paper));
+	--fill-row-hover: color-mix(in oklab, var(--ink) 3%, var(--surface));
+	--fill-selected: color-mix(in oklab, var(--ink) 9%, var(--paper));
+	--fill-skeleton: color-mix(in oklab, var(--ink) 7%, var(--paper));
+	--border: var(--rule);
+	--border-strong: var(--ink-3);
+	--border-control: var(--ink-3);
+	--fg: var(--ink);
+	--fg-muted: var(--ink-2);
+	--fg-subtle: var(--ink-3);
+	--inverse: var(--ink);
+	--inverse-fg: var(--paper);
+	--inverse-hover: color-mix(in oklab, var(--paper) 12%, var(--ink));
+	--info-solid: var(--ink-2);
+	--info-fg: var(--ink);
+	--info-soft: var(--paper-2);
+	--info-border: var(--rule);
+	--well-light: var(--paper-2);
+	--well-light-fg: var(--ink-2);
+	--ring: var(--ink);
+	--ring-halo: color-mix(in srgb, var(--ink) 24%, transparent);
+	--primary: var(--ink);
+	--primary-fg: var(--paper);
+	--primary-hover: color-mix(in oklab, var(--paper) 14%, var(--ink));
+	--primary-control: var(--ink);
+	--primary-control-fg: var(--paper);
+}
+
+.dark {
+	--paper: #121413;
+	--paper-2: #1a1d1b;
+	--ink: #e8e6e1;
+	--ink-2: #b4b5b0;
+	--ink-3: #858983;
+	--rule: #2c302e;
+
+	--canvas: var(--paper);
+	--surface: var(--paper);
+	--surface-raised: var(--paper-2);
+	--surface-sunken: #0f1110;
+	--sidebar: #161917;
+	--fill-muted: color-mix(in oklab, var(--ink) 6%, var(--paper));
+	--fill-hover: color-mix(in oklab, var(--ink) 8%, var(--paper));
+	--fill-row-hover: color-mix(in oklab, var(--ink) 3%, var(--paper));
+	--fill-selected: color-mix(in oklab, var(--ink) 11%, var(--paper));
+	--fill-skeleton: color-mix(in oklab, var(--ink) 8%, var(--paper));
+	--border: var(--rule);
+	--border-strong: var(--ink-3);
+	--border-control: var(--ink-3);
+	--fg: var(--ink);
+	--fg-muted: var(--ink-2);
+	--fg-subtle: var(--ink-3);
+	--inverse: var(--paper-2);
+	--inverse-fg: var(--ink);
+	--inverse-hover: color-mix(in oklab, var(--ink) 10%, var(--paper-2));
+	--inverse-border: var(--rule);
+	--info-solid: var(--ink-2);
+	--info-fg: var(--ink);
+	--info-soft: #0f1110;
+	--info-border: var(--rule);
+	--ring: var(--ink);
+	--ring-halo: color-mix(in srgb, var(--ink) 24%, transparent);
+	--primary: var(--ink);
+	--primary-fg: var(--paper);
+	--primary-hover: color-mix(in oklab, var(--paper) 14%, var(--ink));
+	--primary-control: var(--ink);
+	--primary-control-fg: var(--paper);
+}

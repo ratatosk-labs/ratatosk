@@ -1,0 +1,2 @@
+# Parser fixture cases expected to fail, with the reason. This list may only shrink.
+# Key: <file> <method> <title>. Regenerate with: go test ./internal/parse -update-known

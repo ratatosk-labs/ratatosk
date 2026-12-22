@@ -1,0 +1,13 @@
+/tmp/
+/result*
+/.direnv/
+*.db
+*.db-shm
+*.db-wal
+/image-ref.txt
+web/node_modules/
+web/.svelte-kit/
+web/dist/*
+!web/dist/.gitkeep
+/dev/local.env
+/ratatosk

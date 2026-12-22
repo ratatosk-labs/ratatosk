@@ -1,0 +1,30 @@
+ratatosk
+Licensed under the GNU General Public License v3.0 (LICENSE).
+
+ratatosk ports parts of Sonarr and Radarr to Go. Both are licensed under the
+GNU General Public License v3.0, copyright their maintainers and contributors:
+
+  Sonarr  https://github.com/Sonarr/Sonarr
+  Radarr  https://github.com/Radarr/Radarr
+
+Ported from them:
+  - the release parsers: title, quality, language and release group
+    (internal/parse; the regular expressions are generated from their source
+    by test/arrport)
+  - quality definitions and ordering (internal/quality)
+  - custom format matching (internal/cf)
+  - mapping releases to series, episodes and movies, the decision
+    specifications and the ranking of releases (internal/decide)
+  - Newznab search requests (internal/indexer)
+  - the SABnzbd and NZBGet clients (internal/download)
+  - import decisions, file naming and subtitle import (internal/importer,
+    internal/naming)
+  - scene mapping and TheXEM numbering (internal/scene)
+
+The parser test cases in testdata/parse are converted from their test suites.
+
+testdata/trash holds a few files from TRaSH Guides
+(https://github.com/TRaSH-Guides/Guides), used as test data under that
+project's license.
+
+Thank you to everyone who built and maintains them.

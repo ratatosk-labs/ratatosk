@@ -1,0 +1,6 @@
+# No indexers or clients: ratatosk manages the library and downloads nothing,
+# so paths.downloads is not needed either.
+server:
+  publicURL: https://ratatosk.example.com
+paths:
+  roots: { series: /media/tv, movie: /media/movies }

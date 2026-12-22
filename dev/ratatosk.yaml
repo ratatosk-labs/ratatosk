@@ -1,0 +1,49 @@
+# Development config (`just dev`). Pairs with the OIDC stub and dev/dev.env.
+server:
+  listen: "127.0.0.1:8080"
+  publicURL: http://localhost:8080
+
+auth:
+  issuer: http://localhost:5556
+  clientID: ratatosk-dev
+  adminGroup: ratatosk_admins
+  viewerGroup: ratatosk
+
+indexers:
+  list:
+    - name: dev
+      title: Dev indexer
+      url: http://localhost:9696/api
+
+clients:
+  - name: sab
+    type: sabnzbd
+    url: http://localhost:8081
+    category: { series: tv, anime: anime, movie: movies }
+
+paths:
+  downloads: /tmp/ratatosk-dev/downloads
+  roots: { series: /tmp/ratatosk-dev/tv, anime: /tmp/ratatosk-dev/anime, movie: /tmp/ratatosk-dev/movies }
+
+trash:
+  ref: f5fd613347f6666fa55912f5863b6205161dd442
+
+profiles:
+  # A pinned TRaSH commit, so scores stay put between runs.
+  series:
+    formats: [{ trash: 15a05bc7c1a36e2b57fd628f8977e2fc, score: 200 }] # AV1 (Sonarr)
+    "Remux + WEB 1080p": { trashProfile: fe9470e577c300a5ad9a3274f6d1cdf2 }
+    "WEB-1080p": { trashProfile: 72dae194fc92bf828f32cde7744e51a1 }
+    "WEB-2160p": { trashProfile: d1498e7d189fbe6c7110ceaabb7473e6 }
+  anime:
+    formats: [{ trash: 15a05bc7c1a36e2b57fd628f8977e2fc, score: 200 }] # AV1 (Sonarr)
+    "Remux-1080p": { trashProfile: 20e0fc959f1f1704bed501f23bdae76f }
+  movies:
+    formats: [{ trash: cae4ca30163749b891686f95532519bd, score: 200 }] # AV1 (Radarr)
+    "HD Bluray + WEB": { trashProfile: d1d67249d3890e49bc12e275d989a7e9 }
+    "UHD Bluray + WEB": { trashProfile: 64fb5f9858489bdac2af690e27c8f42f }
+
+defaults:
+  seriesProfile: "WEB-1080p"
+  animeProfile: "Remux-1080p"
+  movieProfile: "HD Bluray + WEB"

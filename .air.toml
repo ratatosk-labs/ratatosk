@@ -1,0 +1,22 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  # web changes rebuild the embedded UI too, so :8080 follows the source (:5173 is instant);
+  # flock queues a UI build behind a running one (air does not wait, and Vite refuses a second build)
+  cmd = "sh -c 'if [ -n \"$(find web/src web/static -newer tmp/ratatosk 2>/dev/null | head -1)\" ] || [ ! -e tmp/ratatosk ]; then (cd web && flock ../tmp/web-build.lock pnpm -s build); fi && go build -o ./tmp/ratatosk ./cmd/ratatosk'"
+  entrypoint = ["./tmp/ratatosk", "serve", "--config", "dev/ratatosk.yaml", "--data-dir", "tmp/data"]
+  include_ext = ["go", "sql", "svelte", "ts", "css", "html"]
+  exclude_dir = ["tmp", "dev", "test", "testdata", ".tack", ".direnv", ".git", "web/node_modules", "web/dist", "web/.svelte-kit", "web/build"]
+  exclude_regex = ["_test\\.go$"]
+  delay = 200
+  kill_delay = "1s"
+  send_interrupt = true
+  stop_on_error = true
+
+[log]
+  main_only = true
+
+[misc]
+  # tmp/data holds the dev database (just pull-db): keep it
+  clean_on_exit = false

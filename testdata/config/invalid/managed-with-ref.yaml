@@ -1,0 +1,24 @@
+# profiles from the Profiles page: trash.ref and defaults are its to set
+# want: trash.ref: is only used with profiles in this file
+# want: defaults: is only used with profiles in this file
+server:
+  publicURL: https://ratatosk.example.com
+auth:
+  issuer: https://id.example.com
+  clientID: ratatosk
+  adminGroup: ratatosk_admins
+indexers:
+  list:
+    - { name: main, url: https://indexer.example.com/api }
+clients:
+  - name: sab
+    type: sabnzbd
+    url: http://sabnzbd:8080
+    category: { series: tv, anime: anime, movie: movies }
+paths:
+  downloads: /downloads
+  roots: { series: /media/tv, anime: /media/anime, movie: /media/movies }
+trash:
+  ref: f5fd613347f6666fa55912f5863b6205161dd442
+defaults:
+  seriesProfile: hd

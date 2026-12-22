@@ -1,0 +1,29 @@
+{
+	"name": "ratatosk-web",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "vite build",
+		"dev": "vite dev",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+	},
+	"devDependencies": {
+		"@iconify-json/solar": "^1.2.18",
+		"@sveltejs/adapter-static": "^3.0.11",
+		"@sveltejs/kit": "^2.70.4",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@tailwindcss/vite": "^4.3.5",
+		"svelte": "^5.61.0",
+		"svelte-check": "^4.8.0",
+		"tailwindcss": "^4.3.5",
+		"typescript": "^6.0.3",
+		"unplugin-icons": "^24.0.1",
+		"vite": "^8.4.2"
+	},
+	"dependencies": {
+		"@fontsource-variable/space-grotesk": "^5.3.1",
+		"@pocket-id/ui": "0.2.1",
+		"bits-ui": "^2.24.1",
+		"svelte-sonner": "^1.2.3"
+	}
+}

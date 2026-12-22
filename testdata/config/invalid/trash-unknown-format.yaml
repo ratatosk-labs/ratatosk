@@ -1,0 +1,38 @@
+# custom format id that does not exist at the pinned ref
+# needs: trash
+# want: profiles.movies.movies.formats[0]: no movie TRaSH custom format "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+server:
+  publicURL: https://ratatosk.example.com
+auth:
+  issuer: https://id.example.com
+  clientID: ratatosk
+  adminGroup: ratatosk_admins
+indexers:
+  list:
+    - { name: main, url: https://indexer.example.com/api }
+clients:
+  - name: sab
+    type: sabnzbd
+    url: http://sabnzbd:8080
+    category: { series: tv, anime: anime, movie: movies }
+paths:
+  downloads: /downloads
+  roots: { series: /media/tv, anime: /media/anime, movie: /media/movies }
+trash:
+  ref: f5fd613347f6666fa55912f5863b6205161dd442
+profiles:
+  series:
+    hd:
+      qualities: [WEBDL-1080p, WEBRip-1080p, Bluray-1080p]
+      cutoff: Bluray-1080p
+  anime:
+    anime: { qualities: [WEBDL-1080p], cutoff: WEBDL-1080p }
+  movies:
+    movies:
+      qualities: [WEBDL-1080p, Bluray-1080p, Remux-1080p]
+      cutoff: Remux-1080p
+      formats: [{ trash: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb }]
+defaults:
+  seriesProfile: hd
+  animeProfile: anime
+  movieProfile: movies

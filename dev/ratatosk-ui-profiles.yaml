@@ -1,0 +1,27 @@
+# Development config without profiles (`just dev-profiles`): the Profiles page manages them (SPEC M10).
+server:
+  listen: "127.0.0.1:8080"
+  publicURL: http://localhost:8080
+
+auth:
+  issuer: http://localhost:5556
+  clientID: ratatosk-dev
+  adminGroup: ratatosk_admins
+  viewerGroup: ratatosk
+
+indexers:
+  list:
+    - name: dev
+      title: Dev indexer
+      url: http://localhost:9696/api
+
+clients:
+  - name: sab
+    type: sabnzbd
+    url: http://localhost:8081
+    category: { series: tv, anime: anime, movie: movies }
+
+paths:
+  downloads: /tmp/ratatosk-dev/downloads
+  roots: { series: /tmp/ratatosk-dev/tv, anime: /tmp/ratatosk-dev/anime, movie: /tmp/ratatosk-dev/movies }
+

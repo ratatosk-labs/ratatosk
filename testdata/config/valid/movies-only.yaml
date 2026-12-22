@@ -1,0 +1,18 @@
+# movies only: no series or anime library
+server:
+  publicURL: https://ratatosk.example.com
+auth:
+  issuer: https://id.example.com
+  clientID: ratatosk
+  adminGroup: ratatosk_admins
+indexers:
+  list:
+    - { name: main, url: https://indexer.example.com/api }
+clients:
+  - name: sab
+    type: sabnzbd
+    url: http://sabnzbd:8080
+    category: { movie: movies }
+paths:
+  downloads: /downloads
+  roots: { movie: /media/movies }

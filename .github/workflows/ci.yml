@@ -1,0 +1,98 @@
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # while ratatosk-labs/yggdrasil is private: a token that can read it (unused once it is public)
+      - name: Private modules
+        env:
+          TOKEN: ${{ secrets.MODULES_TOKEN }}
+        if: env.TOKEN != ''
+        run: |
+          git config --global url."https://x-access-token:${TOKEN}@github.com/ratatosk-labs/".insteadOf "https://github.com/ratatosk-labs/"
+          echo "GOPRIVATE=github.com/ratatosk-labs" >> "$GITHUB_ENV"
+      - name: Lint
+        run: |
+          go vet ./...
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: Test
+        run: go test -race ./...
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Check and build
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm check
+          pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: web/dist/app
+
+  # ko builds the image without docker. v1.2.3 tags publish 1.2.3; main publishes
+  # sha-<short> and latest; pull requests build without pushing.
+  image:
+    needs: [test, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Private modules
+        env:
+          TOKEN: ${{ secrets.MODULES_TOKEN }}
+        if: env.TOKEN != ''
+        run: |
+          git config --global url."https://x-access-token:${TOKEN}@github.com/ratatosk-labs/".insteadOf "https://github.com/ratatosk-labs/"
+          echo "GOPRIVATE=github.com/ratatosk-labs" >> "$GITHUB_ENV"
+      # the binary embeds web/dist/app
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: web/dist/app
+      - uses: ko-build/setup-ko@v0.9
+      - name: Build and push
+        env:
+          KO_DOCKER_REPO: ghcr.io/${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in
+            refs/tags/v*) tag="${GITHUB_REF#refs/tags/v}" ;;
+            *)            tag="sha-${GITHUB_SHA:0:7}"; extra=",latest" ;;
+          esac
+          export VERSION="$tag"
+          if [ "$EVENT" != "push" ]; then
+            ko build --sbom=none --bare --push=false --tags "$tag" ./cmd/ratatosk
+            exit 0
+          fi
+          ko build --sbom=none --bare --tags "$tag${extra:-}" ./cmd/ratatosk

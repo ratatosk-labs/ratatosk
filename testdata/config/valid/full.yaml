@@ -1,0 +1,80 @@
+# Every field set, mirroring the SPEC.md §4 example.
+server:
+  listen: ":8080"
+  publicURL: https://ratatosk.example.com
+
+auth:
+  issuer: https://id.example.com
+  clientID: ratatosk
+  adminGroup: ratatosk_admins
+  viewerGroup: ratatosk
+
+indexers:
+  rssInterval: 15m
+  list:
+    - name: main
+      url: https://indexer.example.com/api
+      priority: 2
+      title: Main indexer
+    - name: backup
+      url: https://backup.example.net/api
+      priority: 1
+      limits: { queries: 1000, grabs: 100, window: 24h, spacing: 3s }
+    - name: anime
+      url: https://anime.example.org/api
+      noKey: true
+      libraries: [anime]                     # this indexer only for the anime library
+
+clients:
+  - name: sab
+    type: sabnzbd
+    url: http://sabnzbd.media.svc:8080
+    publicURL: https://sab.example.com
+    category: { series: tv, anime: anime, movie: movies }
+  - name: nzbget
+    type: nzbget
+    url: http://nzbget.media.svc:6789
+    category: { series: tv, anime: anime, movie: movies }
+
+paths:
+  downloads: /downloads
+  roots: { series: /media/tv, anime: /media/anime, movie: /media/movies }
+  remap: [{ client: /data/usenet, local: /downloads }]
+
+trash:
+  repo: https://github.com/TRaSH-Guides/Guides
+  ref: f5fd613347f6666fa55912f5863b6205161dd442
+
+profiles:
+  series:
+    hd:
+      trashProfile: 72dae194fc92bf828f32cde7744e51a1
+      qualities: [WEBDL-1080p, WEBRip-1080p, Bluray-1080p]
+      cutoff: Bluray-1080p
+      minScore: 0
+      cutoffScore: 10000
+      formats:
+        - { trash: b2550eb333d27b75833e25b8c2557b38 }
+        - { trash: 290078c8b266272a5cc8e251b5e2eb0b, score: -10000 }
+  anime:
+    anime: { trashProfile: 72dae194fc92bf828f32cde7744e51a1 }
+  movies:
+    formats: [{ trash: e7718d7a3ce595f289bfee26adc178f5, score: 5 }] # for every movie profile
+    movies: { trashProfile: e8c5acb741363a0dbda67d3978f4912f }
+
+defaults:
+  seriesProfile: hd
+  animeProfile: anime
+  movieProfile: movies
+
+naming:
+  series: "{Series Title} ({Year}) [tvdbid-{TvdbId}]"
+  season: "Season {season:00}"
+  episode: "{Series Title} - S{season:00}E{episode:00} - {Episode Title} [{Quality Full}]"
+  daily: "{Series Title} - {Air-Date} - {Episode Title} [{Quality Full}]"
+  anime: "{Series Title} - S{season:00}E{episode:00} - {absolute:000} - {Episode Title} [{Quality Full}]"
+  movieFolder: "{Movie Title} ({Year}) [tmdbid-{TmdbId}]"
+  movie: "{Movie Title} ({Year}) [{Quality Full}]"
+
+import:
+  mode: hardlink

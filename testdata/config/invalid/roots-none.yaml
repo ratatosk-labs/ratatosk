@@ -1,0 +1,21 @@
+# no library at all
+# want: paths.roots: at least one of series, anime and movie is required
+server:
+  publicURL: https://ratatosk.example.com
+auth:
+  issuer: https://id.example.com
+  clientID: ratatosk
+  adminGroup: ratatosk_admins
+indexers:
+  list:
+    - { name: main, url: https://indexer.example.com/api }
+clients:
+  - name: sab
+    type: sabnzbd
+    url: http://sabnzbd:8080
+    category: {}
+paths:
+  downloads: /downloads
+  roots: {}
+trash:
+  ref: f5fd613347f6666fa55912f5863b6205161dd442
