@@ -66,8 +66,8 @@ func (n *NZBGet) Add(ctx context.Context, nzb []byte, filename, category string)
 	id := hex.EncodeToString(b)
 	var nzbID int64
 	// DupeMode FORCE, where Sonarr sends ALL: ratatosk decides what to grab (history, queue,
-	// blocklist), and a client that keeps its own fingerprints (Weaver: article hashes, kept apart
-	// from its history) would refuse a deliberate re-grab with no reason given (SPEC §6).
+	// blocklist), and a client that keeps its own fingerprints (article hashes, kept
+	// apart from its history) would refuse a deliberate re-grab with no reason given.
 	err := n.call(ctx, "append", &nzbID, filename, nzb, category, 0, false, false, "", 0, "force",
 		[]map[string]string{{"Name": "drone", "Value": id}})
 	if err != nil {

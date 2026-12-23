@@ -29,7 +29,7 @@ func Refresh(lib *library.Service, batch int) func(ctx context.Context) error {
 					continue
 				}
 				if kind == "series" && it.Provider == library.TVDB && !lib.TVDBEnabled() {
-					continue // keeps its last metadata (SPEC M11)
+					continue // keeps its last metadata
 				}
 				n++
 				if kind == "series" {

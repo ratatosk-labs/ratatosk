@@ -80,7 +80,7 @@ func startJobs(ctx context.Context, cur *config.Current, st *store.Store, pm *pr
 		{Name: "trash", Delay: 5 * time.Second, Every: func() time.Duration { return 24 * time.Hour }, Run: pm.Check},
 		{Name: "rss", Delay: 2 * time.Minute, Every: func() time.Duration { return cur.Get().Indexers.RSSInterval }, Run: rss.Run},
 		{Name: "refresh", Delay: 10 * time.Minute, Every: func() time.Duration { return time.Hour }, Run: scheduler.Refresh(lib, 50)},
-		// TMDB series XEM confirms as TVDB-numbered get its scene numbering (SPEC M11)
+		// TMDB series XEM confirms as TVDB-numbered get its scene numbering
 		{Name: "tmdb-xem", Delay: time.Minute, Every: func() time.Duration { return 24 * time.Hour }, Run: lib.CheckTMDBNumbering},
 		{Name: "tracks", Delay: time.Minute, Every: func() time.Duration { return time.Hour }, Run: func(ctx context.Context) error {
 			if _, err := lib.ReadTracks(ctx); err != nil {

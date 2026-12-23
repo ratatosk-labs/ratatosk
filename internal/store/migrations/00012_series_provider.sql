@@ -1,5 +1,5 @@
 -- +goose Up
--- M11: a series' metadata comes from TMDB or TheTVDB; TMDB series may follow an
+-- A series' metadata comes from TMDB or TheTVDB; TMDB series may follow an
 -- episode group. TMDB series keep TMDB's tvdb id too, which need not be unique.
 ALTER TABLE items ADD COLUMN provider TEXT NOT NULL DEFAULT '';
 ALTER TABLE items ADD COLUMN episode_group TEXT NOT NULL DEFAULT '';

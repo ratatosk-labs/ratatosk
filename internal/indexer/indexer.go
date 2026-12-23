@@ -1,5 +1,5 @@
 // Package indexer reads releases from Newznab indexers, as Sonarr and Radarr
-// do, with each indexer's limits and backoff (SPEC M9).
+// do, with each indexer's limits and backoff.
 package indexer
 
 import (
@@ -168,8 +168,26 @@ func redact(err error, key string) error {
 	if key == "" || err == nil {
 		return err
 	}
-	return errors.New(strings.ReplaceAll(err.Error(), key, "***"))
+	hide := strings.NewReplacer(key, "***", url.QueryEscape(key), "***").Replace
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		ue.URL = hide(ue.URL)
+	}
+	if msg := hide(err.Error()); msg != err.Error() {
+		return &redacted{msg, err}
+	}
+	return err
 }
+
+// redacted is an error with the key hidden from its message; it still
+// unwraps, so a cancelled request is not taken for a failing indexer.
+type redacted struct {
+	msg string
+	err error
+}
+
+func (r *redacted) Error() string { return r.msg }
+func (r *redacted) Unwrap() error { return r.err }
 
 // do sends one Newznab request to ix after its gate allows it, and records
 // it. The body is returned once it is not a Newznab error document.
@@ -315,7 +333,7 @@ func supported(e capsEntry, cats []int) []int {
 // Recent fetches an indexer's newest series, anime and movie releases in
 // one feed, paging back until the previous sync's newest release
 // (HttpIndexerBase.FetchReleases with isRecent; one request for all kinds
-// where the apps make one per kind, SPEC M9). Without a previous sync only the
+// where the apps make one per kind). Without a previous sync only the
 // first page is read. gap reports that the previous release was not reached.
 func (c *Client) Recent(ctx context.Context, ix Indexer) (releases []Release, gap bool, err error) {
 	if err := c.allow(ctx, ix, KindRSS, false); err != nil {

@@ -32,7 +32,7 @@ type Config struct {
 
 	Secrets Secrets `yaml:"-"`
 	// ProfilesManaged: the file has no profiles section, so profiles, defaults
-	// and trash.ref come from the Profiles page (SPEC M10) through an Overlay.
+	// and trash.ref come from the Profiles page through an Overlay.
 	ProfilesManaged bool `yaml:"-"`
 }
 
@@ -41,7 +41,7 @@ type Server struct {
 	PublicURL string `yaml:"publicURL"`
 }
 
-// Auth modes (SPEC §10).
+// Auth modes.
 const (
 	AuthLocal = "local"
 	AuthOIDC  = "oidc"
@@ -66,7 +66,7 @@ type Metadata struct {
 // DefaultMetadataURL is the public yggdrasil server.
 const DefaultMetadataURL = "https://ygg.ratatosk.tv"
 
-// Indexers are the Newznab indexers ratatosk reads directly (SPEC M9).
+// Indexers are the Newznab indexers ratatosk reads directly.
 type Indexers struct {
 	RSSInterval time.Duration `yaml:"rssInterval"`
 	List        []Indexer     `yaml:"list"`
@@ -120,7 +120,7 @@ func (b ByKind) For(lib string) string {
 // AllLibraries in display order.
 var AllLibraries = []string{"series", "anime", "movie"}
 
-// Libraries are the libraries that are on: those with a root folder (SPEC §4).
+// Libraries are the libraries that are on: those with a root folder.
 // Downloads: indexers and clients are configured, so ratatosk searches and
 // downloads; without them it manages the library only.
 func (c *Config) Downloads() bool { return len(c.Indexers.List) > 0 }

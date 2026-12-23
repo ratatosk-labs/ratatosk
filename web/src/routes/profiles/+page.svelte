@@ -16,7 +16,7 @@
 	import IconReset from '~icons/solar/restart-linear';
 	import IconUpdate from '~icons/solar/round-alt-arrow-up-linear';
 
-	// SPEC M10: TRaSH profiles per library; the details live on TRaSH's site
+	// TRaSH profiles per library; the details live on TRaSH's site
 	type Override = { format: string; name: string; trashScore: number | null; score: number; gone?: boolean };
 	type Update = { ref: string; summary: string[] | null; upgrades: number; compare?: string; blocked?: string };
 	type Profile = {

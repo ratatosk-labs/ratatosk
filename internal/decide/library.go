@@ -26,7 +26,7 @@ type Series struct {
 	ID                        int64
 	Path                      string
 	TvdbID, TmdbID            int
-	OnTMDB                    bool // metadata from TMDB (SPEC M11)
+	OnTMDB                    bool // metadata from TMDB
 	TvdbNumbering             bool // on TMDB, with TheTVDB's episode numbers (XEM confirms them): scene data applies as on TVDB
 	ImdbID                    string
 	Title                     string
@@ -321,7 +321,7 @@ func allSeasons(m *metadata.SceneMapping) bool { return m.SeasonOr(-1) < 0 && m.
 
 // sceneFits reports whether a scene mapping may name its series. A series with
 // its own numbering (ownNumbering) takes XEM's names through its TVDB id, but
-// only those for all seasons: season-bound names use TVDB numbering (SPEC M11).
+// only those for all seasons: season-bound names use TVDB numbering.
 func (l *Library) sceneFits(m *metadata.SceneMapping) bool {
 	s := l.seriesByTvdb(m.TvdbID)
 	return s == nil || !s.ownNumbering() || allSeasons(m)

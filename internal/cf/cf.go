@@ -26,7 +26,7 @@ type CF struct {
 	Specs  []*Spec        `json:"specifications"`
 
 	err   error           // load problem; reported only when a profile references the format
-	specs json.RawMessage // the specifications as written, to tell a changed definition (M10)
+	specs json.RawMessage // the specifications as written, to tell a changed definition
 }
 
 // SameDefinition reports whether two versions of a format match the same releases.

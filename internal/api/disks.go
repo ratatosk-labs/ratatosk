@@ -7,7 +7,7 @@ import (
 )
 
 // disk is the free space of a filesystem holding library roots or the
-// downloads folder (SPEC §12 Status).
+// downloads folder.
 type disk struct {
 	Paths []string `json:"paths"` // the configured paths on it
 	Free  int64    `json:"free"`  // bytes available to ratatosk

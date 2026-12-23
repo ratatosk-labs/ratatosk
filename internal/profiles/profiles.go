@@ -1,5 +1,5 @@
-// Package profiles keeps the quality profiles picked on the Profiles page
-// (SPEC M10): TRaSH profiles per library, each at the TRaSH commit it was
+// Package profiles keeps the quality profiles picked on the Profiles page:
+// TRaSH profiles per library, each at the TRaSH commit it was
 // adopted at, with format score overrides. They are used when the config
 // file has no profiles section, by filling the parsed config (an Overlay), so
 // everything downstream sees ordinary config profiles.

@@ -28,7 +28,7 @@ type grab struct {
 //     rejects it as FullSeason). ratatosk goes one step further for files
 //     named only by a number ("E213.mkv"): the number is looked up in the
 //     folder's season, or as an absolute number for anime, among the
-//     grabbed episodes (SPEC §8 import).
+//     grabbed episodes.
 func (im *Importer) fileEpisodes(lib *decide.Library, s *decide.Series, c *candidate, g grab) ([]*decide.Episode, error) {
 	info, _ := parse.Path("series", c.path)
 	base := filepath.Base(c.path)

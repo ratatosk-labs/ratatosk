@@ -81,18 +81,6 @@ func episodes(d *Decision) string {
 	return strings.Join(out, " ")
 }
 
-func itoa(n int) string { return strings.TrimSpace(strings.Repeat(" ", 0) + fmtInt(n)) }
-
-func fmtInt(n int) string {
-	if n < 0 {
-		return "-" + fmtInt(-n)
-	}
-	if n < 10 {
-		return string(rune('0' + n))
-	}
-	return fmtInt(n/10) + string(rune('0'+n%10))
-}
-
 func TestMapSeries(t *testing.T) {
 	s := show()
 	anime := &Series{ID: 2, TvdbID: 200, Title: "Kaiju Show", CleanTitle: parse.CleanTitle("Kaiju Show"), Type: "anime",
@@ -165,7 +153,7 @@ func TestMapSeries(t *testing.T) {
 	}
 }
 
-// A series on TMDB uses no scene numbering (SPEC M11): its numbers are
+// A series on TMDB uses no scene numbering: its numbers are
 // taken as the release states them, and only XEM's whole-series names name it.
 func TestMapSeriesOnTMDB(t *testing.T) {
 	s := show()

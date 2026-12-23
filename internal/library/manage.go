@@ -365,7 +365,7 @@ func (s *Service) Move(ctx context.Context, a Actor, id int64, newPath, seriesTy
 // FixProfiles moves items whose profile is no longer configured (renamed or
 // removed) to their kind's profile when the config has exactly one of that
 // kind; with several, the items stay for an admin to pick (stranded: old
-// profile -> items). With UI-managed profiles (SPEC M10) they move to their
+// profile -> items). With UI-managed profiles they move to their
 // library's default. It runs at startup and after each config reload.
 func (s *Service) FixProfiles(ctx context.Context, cfg *config.Config) (moved int, stranded map[string]int, err error) {
 	byKind := map[string][]string{}

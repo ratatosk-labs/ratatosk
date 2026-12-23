@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// The local admin (SPEC §10): one account, created with a setup code from
+// The local admin: one account, created with a setup code from
 // the log, its password kept as a PBKDF2 hash.
 const (
 	AdminSecret    = "admin_password" // store name of the password hash

@@ -17,7 +17,7 @@ var reloadFailed = metrics.NewGauge("ratatosk_config_reload_failed",
 	"1 if the last config file change was rejected; the previous config stays active.")
 
 // Overlay fills in what the file leaves to the UI (profiles, service
-// secrets; SPEC §1.4) from the database. It runs before the check.
+// secrets) from the database. It runs before the check.
 type Overlay func(*Config) error
 
 // Current holds the active config. Readers call Get on every use so that a
@@ -60,7 +60,7 @@ func (c *Current) Get() *Config { return c.cfg.Load() }
 
 // Problem says why the config file's current content is not in effect ("" when
 // it is): unreadable, invalid, or server/auth changes waiting for a restart.
-// The UI shows it to admins (SPEC §4).
+// The UI shows it to admins.
 func (c *Current) Problem() string {
 	if p := c.issue.Load(); p != nil {
 		return *p

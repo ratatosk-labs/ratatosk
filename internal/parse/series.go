@@ -476,7 +476,7 @@ func IsSceneTitle(title string) bool {
 // BareNumber reads a file name that is only an episode number, as "E213.mkv",
 // "07.mkv" or "e05 - Title.mkv" (Sonarr's SimpleEpisodeNumberRegex, one
 // episode). Season packs from some groups name their files so; the importer
-// places the number with the folder's season or the grab (SPEC §8 import).
+// places the number with the folder's season or the grab.
 func BareNumber(file string) (int, bool) {
 	m := match(sSimpleEpisodeNumber, file)
 	if m == nil {

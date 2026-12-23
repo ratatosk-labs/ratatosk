@@ -423,8 +423,10 @@ func (s *Server) add(ctx context.Context, u auth.User, req addRequest) (int64, e
 			if err != nil {
 				return 0, err
 			}
-			path = filepath.Join(root, importer.SeriesFolder(cfg.Naming, importer.NameData{Title: m.Title, Year: m.Year,
-				TvdbID: m.TvdbID, TmdbID: m.TmdbID, ImdbID: m.ImdbID, Provider: ref.Provider}))
+			if path, err = newFolder(root, importer.SeriesFolder(cfg.Naming, importer.NameData{Title: m.Title, Year: m.Year,
+				TvdbID: m.TvdbID, TmdbID: m.TmdbID, ImdbID: m.ImdbID, Provider: ref.Provider})); err != nil {
+				return 0, err
+			}
 		}
 		id, err = s.Lib.AddSeries(ctx, actor(u), ref, library.SeriesOptions{Type: req.SeriesType, Profile: req.Profile,
 			Path: path, Monitored: req.Monitored})
@@ -447,7 +449,9 @@ func (s *Server) add(ctx context.Context, u auth.User, req addRequest) (int64, e
 			return 0, err
 		}
 		if path == "" {
-			path = filepath.Join(cfg.Paths.Roots.Movie, importer.MovieFolder(cfg.Naming, importer.NameData{Title: m.Title, Year: m.Year, TmdbID: m.TmdbID, ImdbID: m.ImdbID}))
+			if path, err = newFolder(cfg.Paths.Roots.Movie, importer.MovieFolder(cfg.Naming, importer.NameData{Title: m.Title, Year: m.Year, TmdbID: m.TmdbID, ImdbID: m.ImdbID})); err != nil {
+				return 0, err
+			}
 		}
 		id, err = s.Lib.AddMovieFrom(ctx, actor(u), m, library.MovieOptions{Profile: req.Profile,
 			Path: path, Monitored: req.Monitored})
@@ -463,6 +467,16 @@ func (s *Server) add(ctx context.Context, u auth.User, req addRequest) (int64, e
 		}
 	}
 	return id, nil
+}
+
+// newFolder is a new item's folder in root, named by the templates. A title
+// that names nothing (only dots or spaces) would make it root itself.
+func newFolder(root, name string) (string, error) {
+	p := filepath.Join(root, name)
+	if !config.Inside(p, root) {
+		return "", bad("this title names no folder: add it with an existing folder")
+	}
+	return p, nil
 }
 
 // existingFolder checks a folder an item is added with: it must already be
@@ -788,7 +802,7 @@ func (s *Server) recountUnknown() {
 	}
 	go func() {
 		for s.unknownCount.dirty.Swap(false) {
-			if err := s.CountUnknown(cmp.Or(s.Ctx, context.Background())); err != nil {
+			if err := scheduler.Safely(func() error { return s.CountUnknown(cmp.Or(s.Ctx, context.Background())) }); err != nil {
 				slog.Warn("counting unknown files", "err", err)
 			}
 		}
@@ -1198,8 +1212,8 @@ func (s *Server) fileProblems(r *http.Request, _ auth.User) (any, error) {
 }
 
 // untaggedAudio is the language an anime series' untagged audio is taken to
-// be: the original one (ENTE's AV1 encodes tag their Japanese audio "und").
-// Shown only; names and stored tracks keep what the file says (SPEC §8).
+// be: the original one (some encodes tag their Japanese audio "und").
+// Shown only; names and stored tracks keep what the file says.
 func untaggedAudio(it db.Item) string {
 	if it.Kind != "series" || it.SeriesType.String != "anime" {
 		return ""

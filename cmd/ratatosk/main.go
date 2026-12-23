@@ -97,7 +97,7 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 	return 2
 }
 
-// resetAdmin deletes the local admin account (SPEC §10); the next start
+// resetAdmin deletes the local admin account; the next start
 // logs a setup code.
 func resetAdmin(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("reset-admin", flag.ContinueOnError)
@@ -156,7 +156,7 @@ func serve(cfgPath, dataDir string, getenv func(string) string) error {
 		return err
 	}
 	defer st.Close()
-	// what the file leaves to the UI (SPEC §1.4): profiles from the Profiles
+	// what the file leaves to the UI: profiles from the Profiles
 	// page (the first start picks TRaSH's recommended ones before the config
 	// is checked) and service secrets from the Status page
 	pre, preErr := config.Load(cfgPath, getenv)

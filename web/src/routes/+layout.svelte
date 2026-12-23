@@ -22,7 +22,7 @@
 
 	let { children } = $props();
 
-	// moves every series on TheTVDB to TMDB in one task (SPEC M11)
+	// moves every series on TheTVDB to TMDB in one task
 	async function moveToTMDB() {
 		const r = await api<{ task: Task }>('POST', '/series/to-tmdb');
 		toast.info(r.task.label + ' started');

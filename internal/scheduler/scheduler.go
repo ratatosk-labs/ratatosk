@@ -4,7 +4,9 @@ package scheduler
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"sort"
 	"sync"
 	"time"
@@ -87,7 +89,7 @@ func loop(ctx context.Context, j Job) {
 			}
 		}
 		setStatus(j.Name, func(s *JobStatus) { s.Running = true })
-		err := j.Run(ctx)
+		err := Safely(func() error { return j.Run(ctx) })
 		setStatus(j.Name, func(s *JobStatus) {
 			s.Running, s.LastRun, s.LastError = false, start.UTC(), ""
 			if err != nil {
@@ -113,4 +115,16 @@ func firstWait(last, now time.Time, every, delay time.Duration) time.Duration {
 		return delay
 	}
 	return max(last.Add(every).Sub(now), delay)
+}
+
+// Safely runs f and turns a panic into an error, with the stack logged:
+// background work must not take ratatosk down.
+func Safely(f func() error) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			slog.Error("panic", "panic", p, "stack", string(debug.Stack()))
+			err = fmt.Errorf("internal error: %v", p)
+		}
+	}()
+	return f()
 }

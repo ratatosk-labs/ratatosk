@@ -223,7 +223,7 @@ func (j *Queue) handle(ctx context.Context, cfg *config.Config, client download.
 		}
 		// NZBGet keeps the files of removed history items. Only a folder (or
 		// file) named after the job is deleted, never a category folder.
-		if rel, ok := importer.Within(cfg.Paths.Downloads, dir); ok && rel != "." && strings.HasPrefix(filepath.Base(dir), it.Title) {
+		if jobFolder(cfg.Paths.Downloads, dir, it.Title) {
 			return os.RemoveAll(dir)
 		}
 		slog.Warn("download folder left in place", "id", r.ID, "path", dir)
@@ -233,6 +233,13 @@ func (j *Queue) handle(ctx context.Context, cfg *config.Config, client download.
 	default:
 		return j.setState(ctx, r, "completed", "needs manual import: "+strings.Join(out.Rejected, "; "))
 	}
+}
+
+// jobFolder says dir may be deleted as a job's download: inside downloads, not
+// downloads itself, and named after the job (an empty name names nothing).
+func jobFolder(downloads, dir, title string) bool {
+	rel, ok := importer.Within(downloads, dir)
+	return ok && rel != "." && title != "" && strings.HasPrefix(filepath.Base(dir), title)
 }
 
 // fail blocklists the release and removes it from the client

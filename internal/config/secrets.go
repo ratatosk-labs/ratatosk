@@ -7,14 +7,13 @@ import (
 )
 
 // Secrets come from the environment, service secrets else from the Status
-// page (SPEC §5, filled in by an Overlay). They are never rendered.
+// page (filled in by an Overlay). They are never rendered.
 type Secrets struct {
 	OIDCClientSecret string
 	SessionKey       []byte            // empty: ratatosk keeps a generated one in its database
-	APIKey           string            // empty: compat API disabled
 	Indexers         map[string]string // indexer name → API key
-	TMDBAPIKey       string            // movie and series metadata (SPEC §6)
-	TVDBAPIKey       string            // empty: TheTVDB off (SPEC M11)
+	TMDBAPIKey       string            // movie and series metadata
+	TVDBAPIKey       string            // empty: TheTVDB off
 	TVDBPIN          string            // subscriber PIN, for a user-supported key
 	Clients          map[string]ClientSecret
 	Env              map[string]bool // variables that were set: their secrets cannot be set in the UI
@@ -29,7 +28,6 @@ type ClientSecret struct {
 const (
 	EnvOIDCClientSecret = "RATATOSK_OIDC_CLIENT_SECRET"
 	EnvSessionKey       = "RATATOSK_SESSION_KEY"
-	EnvAPIKey           = "RATATOSK_API_KEY"
 	EnvTMDBAPIKey       = "RATATOSK_TMDB_API_KEY"
 	EnvTVDBAPIKey       = "RATATOSK_TVDB_API_KEY"
 	EnvTVDBPIN          = "RATATOSK_TVDB_PIN"
@@ -115,7 +113,6 @@ func readSecrets(c *Config, getenv func(string) string, errs []error) (Secrets, 
 		s.Env[k] = v != ""
 		return v
 	}
-	s.APIKey = get(EnvAPIKey)
 	for _, ix := range c.Indexers.List {
 		if !ix.NoKey {
 			s.Indexers[ix.Name] = get(IndexerEnv(ix.Name))

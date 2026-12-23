@@ -2,9 +2,11 @@ package indexer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -237,5 +239,38 @@ func TestDownload(t *testing.T) {
 	}
 	if _, err := c.Download(ctx, Release{Indexer: "Gone"}, get); err == nil {
 		t.Error("a release from an indexer no longer configured")
+	}
+}
+
+// A request cancelled by its caller (a stopped search, a shutdown) says
+// nothing about the indexer: no backoff.
+func TestCancelledNoBackoff(t *testing.T) {
+	block := make(chan struct{})
+	srv := fakeIndexer(t, func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Query().Get("t") != "caps" {
+			<-block
+			return true
+		}
+		return false
+	})
+	defer close(block)
+	clk := &clock{time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)}
+	ix := Indexer{Name: "main", Title: "Main", URL: srv.URL + "/api", Limits: Limits{Window: 24 * time.Hour}}
+	c, _ := testClient(srv, clk, ix)
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(50*time.Millisecond, cancel)
+	if _, err := c.Search(ctx, ix, q, false); err == nil {
+		t.Fatal("no error")
+	}
+	if st := c.status(context.Background(), "main"); st.Level != 0 || !st.DisabledTill.IsZero() {
+		t.Errorf("backed off after a cancel: %+v", st)
+	}
+}
+
+func TestRedact(t *testing.T) {
+	key := "a+b/c"
+	err := redact(fmt.Errorf("get: %w", &url.Error{Op: "Get", URL: "http://x/api?apikey=" + url.QueryEscape(key), Err: context.Canceled}), key)
+	if strings.Contains(err.Error(), "a+b") || strings.Contains(err.Error(), url.QueryEscape(key)) || !errors.Is(err, context.Canceled) {
+		t.Errorf("%v", err)
 	}
 }

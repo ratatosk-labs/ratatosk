@@ -8,7 +8,7 @@ import (
 )
 
 // Cache is a bounded LRU of parse results by kind and title, so re-polled
-// RSS items are not parsed again (SPEC §8). Entries expire after a day
+// RSS items are not parsed again. Entries expire after a day
 // because daily-episode parsing depends on today's date; results are copied
 // on read so callers may modify them.
 type Cache struct {

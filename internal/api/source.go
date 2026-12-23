@@ -14,7 +14,7 @@ import (
 	"ratatosk/internal/store/db"
 )
 
-// sourceInfo is what the series page offers for its metadata (SPEC M11).
+// sourceInfo is what the series page offers for its metadata.
 type sourceInfo struct {
 	Provider string                  `json:"provider"`
 	Group    string                  `json:"episodeGroup"`
@@ -110,8 +110,8 @@ func (s *Server) setSource(r *http.Request, u auth.User) (any, error) {
 }
 
 // renameAfterSource renames a series' folder and files after its source
-// changed, so they carry the new provider's id and numbering (owner decision
-// 2026-12-23): a stale [tmdbid-N] folder would otherwise mislead a later
+// changed, so they carry the new provider's id and numbering:
+// a stale [tmdbid-N] folder would otherwise mislead a later
 // Library import, and files would keep the old numbers.
 func (s *Server) renameAfterSource(ctx context.Context, u auth.User, id int64) error {
 	_, err := s.renameFiles(ctx, u, id, nil) // the folder, then the files

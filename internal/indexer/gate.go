@@ -16,7 +16,7 @@ import (
 	"ratatosk/internal/store"
 )
 
-// States of an indexer (SPEC M9).
+// States of an indexer.
 const (
 	StateOK        = "ok"
 	StateLimited   = "limited"    // at its query or grab limit until the oldest counted request leaves the window

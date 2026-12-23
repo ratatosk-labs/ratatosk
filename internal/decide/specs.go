@@ -13,7 +13,7 @@ import (
 )
 
 // Ports of Sonarr/Radarr DecisionEngine/Specifications with upstream default
-// settings (SPEC §8): propers "prefer and upgrade", season pack upgrade
+// settings: propers "prefer and upgrade", season pack upgrade
 // "all", completed download handling on, no retention/age/size limits, no
 // delay or release profiles, usenet only.
 

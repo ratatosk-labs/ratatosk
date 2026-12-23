@@ -748,29 +748,12 @@ func (s *Server) config(_ *http.Request, _ auth.User) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	sec := cfg.Secrets
 	secrets := []map[string]any{
-		{"name": config.EnvOIDCClientSecret, "set": sec.OIDCClientSecret != ""},
-		{"name": config.EnvSessionKey, "set": len(sec.SessionKey) > 0},
-		{"name": config.EnvAPIKey, "set": sec.APIKey != ""},
-		{"name": config.EnvTMDBAPIKey, "set": sec.TMDBAPIKey != ""},
-		{"name": config.EnvTVDBAPIKey, "set": sec.TVDBAPIKey != ""},
-		{"name": config.EnvTVDBPIN, "set": sec.TVDBPIN != ""},
+		{"name": config.EnvOIDCClientSecret, "set": cfg.Secrets.OIDCClientSecret != ""},
+		{"name": config.EnvSessionKey, "set": len(cfg.Secrets.SessionKey) > 0},
 	}
-	for _, ix := range cfg.Indexers.List {
-		if !ix.NoKey {
-			secrets = append(secrets, map[string]any{"name": config.IndexerEnv(ix.Name), "set": sec.Indexers[ix.Name] != ""})
-		}
-	}
-	for _, c := range cfg.Clients {
-		cs := sec.Clients[c.Name]
-		up := "RATATOSK_CLIENT_" + strings.ToUpper(c.Name)
-		if c.Type == "nzbget" {
-			secrets = append(secrets, map[string]any{"name": up + "_USERNAME", "set": cs.Username != ""},
-				map[string]any{"name": up + "_PASSWORD", "set": cs.Password != ""})
-		} else {
-			secrets = append(secrets, map[string]any{"name": up + "_API_KEY", "set": cs.APIKey != ""})
-		}
+	for _, ss := range cfg.ServiceSecrets() {
+		secrets = append(secrets, map[string]any{"name": ss.Name, "set": cfg.Secret(ss, nil) != ""})
 	}
 	profiles := map[string]string{}
 	for name, p := range cfg.Profiles {

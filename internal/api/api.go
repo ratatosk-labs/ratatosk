@@ -156,6 +156,9 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	admin("PUT /api/ui/background", s.setBackground)
 	admin("DELETE /api/ui/background", s.removeBackground)
 	mux.HandleFunc("GET /ui/background", s.ServeBackground)
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { // not the UI's index.html
+		writeErr(w, &Error{http.StatusNotFound, "no such API route"})
+	})
 }
 
 // slowRequest is how long a request may take before it is logged (only the

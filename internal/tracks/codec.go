@@ -205,7 +205,7 @@ func hevcSPSColour(nal []byte) (primaries, transfer int) {
 	for range 6 {
 		r.ue()
 	}
-	if r.u(1) == 1 && r.u(1) == 1 {
+	if scalingList := r.u(1) == 1; scalingList && r.u(1) == 1 { // enabled, then data present
 		for size := range 4 {
 			step := 1
 			if size == 3 {

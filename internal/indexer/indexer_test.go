@@ -79,7 +79,7 @@ func TestRecentPaging(t *testing.T) {
 	if err != nil || len(rs) != 100 || gap || rs[0].Indexer != "Main" || rs[0].Priority != 10 || KindOf(rs[0]) != "series" {
 		t.Fatalf("first sync: %d %v %v", len(rs), gap, err)
 	}
-	// one request for every kind (SPEC M9)
+	// one request for every kind
 	if want := "search 5000,5040,5070,2000,2040 0"; requests[0] != want {
 		t.Errorf("request %q, want %q", requests[0], want)
 	}

@@ -54,7 +54,8 @@ func (s *Server) startFor(u auth.User, label string, target *scheduler.Target, l
 	go func() {
 		ctx, cancel := context.WithTimeout(base, limit)
 		defer cancel()
-		res, err := fn(ctx)
+		var res string
+		err := scheduler.Safely(func() (err error) { res, err = fn(ctx); return err })
 		s.recountUnknown() // a task may have added, moved or found files
 		s.tasks.mu.Lock()
 		defer s.tasks.mu.Unlock()

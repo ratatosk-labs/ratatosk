@@ -1,6 +1,7 @@
 package scheduler
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -22,6 +23,31 @@ func TestFirstWait(t *testing.T) {
 	} {
 		if got := firstWait(c.last, now, day, delay); got != c.want {
 			t.Errorf("last %v: wait %v, want %v", c.last, got, c.want)
+		}
+	}
+}
+
+// A panic in background work is an error, not a crash.
+func TestSafely(t *testing.T) {
+	err := Safely(func() error { panic("boom") })
+	if err == nil || !strings.Contains(err.Error(), "internal error") {
+		t.Errorf("err %v", err)
+	}
+}
+
+func TestJobFolder(t *testing.T) {
+	for _, c := range []struct {
+		dir, title string
+		want       bool
+	}{
+		{"/dl/complete/Show.S01E01-GRP", "Show.S01E01-GRP", true},
+		{"/dl/complete/tv", "", false}, // a category folder, no job name
+		{"/dl", "dl", false},
+		{"/other/Show.S01E01-GRP", "Show.S01E01-GRP", false},
+		{"/dl/complete/Other", "Show", false},
+	} {
+		if got := jobFolder("/dl", c.dir, c.title); got != c.want {
+			t.Errorf("%q %q: %v", c.dir, c.title, got)
 		}
 	}
 }

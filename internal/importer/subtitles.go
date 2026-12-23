@@ -22,7 +22,7 @@ type subtitle struct {
 	tags            []string
 }
 
-// importSubtitles is Sonarr SubtitleService.ImportFiles, always on (SPEC §8;
+// importSubtitles is Sonarr SubtitleService.ImportFiles, always on (where
 // Sonarr's "Import Extra Files" is a setting): the subtitle files in the
 // video's folder and below that belong to it go next to the placed video at
 // dst, named "<video>[.<copy>][.<lang>][.<tags>].<ext>". A subtitle belongs

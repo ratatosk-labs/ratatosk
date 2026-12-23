@@ -58,7 +58,7 @@ func (j *RSS) SceneMappings(ctx context.Context) *scene.Scenes {
 	return j.scenes
 }
 
-// Run reads every indexer's recent releases in one feed each (SPEC M9). An
+// Run reads every indexer's recent releases in one feed each. An
 // indexer that is limited, paused or set up wrongly is left out; the run
 // fails only when no indexer could be read.
 func (j *RSS) Run(ctx context.Context) error {

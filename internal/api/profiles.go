@@ -8,7 +8,7 @@ import (
 	"ratatosk/internal/library"
 )
 
-// The Profiles page (SPEC M10): TRaSH profiles per library, updates and
+// The Profiles page: TRaSH profiles per library, updates and
 // format score overrides. Changes need UI-managed profiles (no profiles
 // section in the config file); each answers with the page again.
 func (s *Server) profileRoutes(view, admin func(string, handler)) {

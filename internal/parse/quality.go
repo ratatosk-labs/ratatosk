@@ -27,14 +27,6 @@ func (a *app) parseQuality(name string) Quality {
 	return q
 }
 
-// q picks the Sonarr or Radarr name of a quality whose names differ.
-func (a *app) q(series, movie string) string {
-	if a.movie {
-		return movie
-	}
-	return series
-}
-
 func (a *app) parseQualityName(name string) Quality {
 	normalized := strings.TrimSpace(strings.ReplaceAll(name, "_", " "))
 	res := a.qualityModifiers(name, normalized)

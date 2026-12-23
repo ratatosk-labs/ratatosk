@@ -30,7 +30,7 @@ func getenv(overrides map[string]string) func(string) string {
 	}
 }
 
-// M0 acceptance: `ratatosk validate` rejects every file in testdata/config/invalid
+// `ratatosk validate` rejects every file in testdata/config/invalid
 // with the expected message.
 func TestValidateCommand(t *testing.T) {
 	invalid, _ := filepath.Glob("../../testdata/config/invalid/*.yaml")

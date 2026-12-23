@@ -11,7 +11,7 @@
 	import IconWarning from '~icons/solar/danger-triangle-linear';
 
 	const next = $derived(page.url.searchParams.get('next') ?? '/');
-	// SPEC §10: oidc shows the SSO button, local a password form (with the setup code while no
+	// oidc shows the SSO button, local a password form (with the setup code while no
 	// admin exists), none needs no login at all
 	let mode = $state<{ mode: 'oidc' | 'local' | 'none'; setup: boolean } | null>(null);
 	let code = $state('');

@@ -23,8 +23,8 @@ type importFolder struct {
 	TmdbID   int    `json:"tmdbId,omitempty"`
 }
 
-// libraryImport adds identified folders as items in one background task
-// (SPEC §9 Library Import). Each gets its library's default profile and only
+// libraryImport adds identified folders as items in one background task.
+// Each gets its library's default profile and only
 // what is on disk is monitored: a series' episodes with files, a movie. No
 // search is started; RSS, the wanted job and admins search later.
 func (s *Server) libraryImport(r *http.Request, u auth.User) (any, error) {

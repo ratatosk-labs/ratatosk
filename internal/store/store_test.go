@@ -62,7 +62,7 @@ func TestSchemaConstraints(t *testing.T) {
 	if exec(item, "series", "standard", 1, "/c") == nil {
 		t.Error("duplicate tvdb_id accepted")
 	}
-	// series on TMDB keep TMDB's tvdb id, which TMDB may give two series (M11)
+	// series on TMDB keep TMDB's tvdb id, which TMDB may give two series
 	const tmdbItem = `INSERT INTO items (kind, series_type, tvdb_id, tmdb_id, provider, title, sort_title, profile, path, added_at, added_by)
 		VALUES ('series', 'standard', 1, ?, 'tmdb', 'T', 't', 'hd', ?, '2026-01-01T00:00:00Z', 'system')`
 	if err := exec(tmdbItem, 10, "/d"); err != nil {
@@ -171,5 +171,11 @@ func TestIndexerRequests(t *testing.T) {
 	}
 	if n, oldest, err := s.IndexerRequests(ctx, "none", []string{"rss"}, now.Add(-time.Hour)); n != 0 || !oldest.IsZero() || err != nil {
 		t.Errorf("none: %d %v %v", n, oldest, err)
+	}
+	// within one second: a request on the second is before one half a second later
+	sec := now.Truncate(time.Second)
+	s.RecordIndexerRequest(ctx, IndexerRequest{Indexer: "sub", Kind: "rss", At: sec, OK: true})
+	if n, _, _ := s.IndexerRequests(ctx, "sub", []string{"rss"}, sec.Add(500*time.Millisecond)); n != 0 {
+		t.Errorf("sub-second order: %d", n)
 	}
 }

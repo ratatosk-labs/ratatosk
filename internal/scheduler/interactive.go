@@ -160,7 +160,7 @@ func (s *Searcher) StartInteractive(t Target, user, label string, force bool) *S
 	go func() {
 		defer close(ss.done)
 		defer cancel()
-		err := s.runInteractive(ctx, ss, force)
+		err := Safely(func() error { return s.runInteractive(ctx, ss, force) })
 		ss.mu.Lock()
 		defer ss.mu.Unlock()
 		ss.err, ss.finished = err, s.now()

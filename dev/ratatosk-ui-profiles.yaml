@@ -1,4 +1,4 @@
-# Development config without profiles (`just dev-profiles`): the Profiles page manages them (SPEC M10).
+# Development config without profiles (`just dev-profiles`): the Profiles page manages them.
 server:
   listen: "127.0.0.1:8080"
   publicURL: http://localhost:8080

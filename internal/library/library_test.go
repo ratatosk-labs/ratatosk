@@ -556,7 +556,7 @@ func TestReassignRefusedKeepsFile(t *testing.T) {
 }
 
 // Moving a series to TMDB, or to another of its episode orders, re-matches
-// its files by air date and title, never by number alone (SPEC M11).
+// its files by air date and title, never by number alone.
 func TestChangeSource(t *testing.T) {
 	ctx := context.Background()
 	s, series, _ := newService(t)
@@ -708,7 +708,7 @@ func (f fakeTMDB) FindByTvdb(_ context.Context, tvdb int) (int, error) {
 }
 
 // The roots are the library: an item whose folder is outside them is not
-// scanned and leaves the library when the config is applied (SPEC §4).
+// scanned and leaves the library when the config is applied.
 func TestPruneRoots(t *testing.T) {
 	ctx := context.Background()
 	s, series, movies := newService(t)

@@ -15,7 +15,7 @@ import (
 	"ratatosk/internal/store/db"
 )
 
-// Actor is who performs an action: an OIDC subject, "system" or "api:silo".
+// Actor is who performs an action: an OIDC subject, "local:admin", "anonymous" or "system".
 type Actor struct{ ID, Name string }
 
 var System = Actor{ID: "system"}

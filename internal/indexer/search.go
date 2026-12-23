@@ -233,7 +233,7 @@ func requests(e capsEntry, q Query) [][]request {
 // Search runs a query against one indexer (HttpIndexerBase.FetchReleases):
 // tier by tier until one finds releases, each request paged while pages are
 // full, up to 1000 results per request. auto: an automatic search, which
-// leaves the queries RSS needs (SPEC M9).
+// leaves the queries RSS needs.
 func (c *Client) Search(ctx context.Context, ix Indexer, q Query, auto bool) ([]Release, error) {
 	if err := c.allow(ctx, ix, KindSearch, auto); err != nil {
 		return nil, err

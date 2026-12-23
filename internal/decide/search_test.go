@@ -87,7 +87,7 @@ func TestMovieSearch(t *testing.T) {
 }
 
 // Releases that match the item but not its episodes have no profile; ranking
-// them for interactive search must not crash (it did in M6).
+// them for interactive search must not crash.
 func TestRankWithoutProfile(t *testing.T) {
 	s := show()
 	e := engine(t, &Library{Series: []*Series{s}, Scenes: scene.New(nil)})

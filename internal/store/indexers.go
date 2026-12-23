@@ -8,6 +8,10 @@ import (
 	"time"
 )
 
+// atLayout keeps request times fixed-width, so comparing them as text is
+// comparing them as times (RFC3339Nano drops trailing zeros).
+const atLayout = "2006-01-02T15:04:05.000000000Z07:00"
+
 // IndexerRequest is one request ratatosk made to an indexer.
 type IndexerRequest struct {
 	Indexer, Kind, Error string
@@ -19,18 +23,18 @@ type IndexerRequest struct {
 // RecordIndexerRequest logs a request, and drops those older than 7 days.
 func (s *Store) RecordIndexerRequest(ctx context.Context, r IndexerRequest) error {
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO indexer_requests (indexer, at, kind, ok, error, ms) VALUES (?, ?, ?, ?, ?, ?)`,
-		r.Indexer, r.At.UTC().Format(time.RFC3339Nano), r.Kind, r.OK, r.Error, r.MS)
+		r.Indexer, r.At.UTC().Format(atLayout), r.Kind, r.OK, r.Error, r.MS)
 	if err != nil {
 		return err
 	}
-	_, err = s.DB.ExecContext(ctx, `DELETE FROM indexer_requests WHERE at < ?`, r.At.Add(-7*24*time.Hour).UTC().Format(time.RFC3339Nano))
+	_, err = s.DB.ExecContext(ctx, `DELETE FROM indexer_requests WHERE at < ?`, r.At.Add(-7*24*time.Hour).UTC().Format(atLayout))
 	return err
 }
 
 // IndexerRequests counts an indexer's requests of the kinds since a time, and
 // says when the oldest of them was made.
 func (s *Store) IndexerRequests(ctx context.Context, indexer string, kinds []string, since time.Time) (int, time.Time, error) {
-	args := []any{indexer, since.UTC().Format(time.RFC3339Nano)}
+	args := []any{indexer, since.UTC().Format(atLayout)}
 	for _, k := range kinds {
 		args = append(args, k)
 	}

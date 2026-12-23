@@ -143,7 +143,7 @@ func TestSABnzbd(t *testing.T) {
 	}
 }
 
-// NZBGet shapes as weaver 0.17.9's NZBGet facade emits them.
+// NZBGet shapes as an NZBGet-compatible client emits them.
 func TestNZBGet(t *testing.T) {
 	var edits []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -17,10 +17,10 @@
 		connections: Conn[];
 		disks: { paths: string[]; free: number; total: number; low?: boolean; error?: string }[];
 	};
-	// SPEC §5: a secret from its variable is read-only here; without one it can be set (never shown back)
+	// a secret from its variable is read-only here; without one it can be set (never shown back)
 	type Secret = { name: string; label: string; source: 'env' | 'ui' | '' };
 	type Conn = { name: string; ok: boolean; missing?: boolean; off?: boolean; degraded?: boolean; error?: string; secrets: Secret[] }; // off: optional, no key (TheTVDB); degraded: answers, but a service behind it fails
-	// SPEC M9: limited (at a limit until the window frees a query), paused (backing off after failures)
+	// limited (at a limit until the window frees a query), paused (backing off after failures)
 	type IxState = 'ok' | 'limited' | 'paused' | 'bad config' | 'not set up';
 	type Indexer = {
 		name: string;

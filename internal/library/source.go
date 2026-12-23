@@ -33,8 +33,8 @@ type FilePlan struct {
 	To     []string `json:"to"`
 }
 
-// ChangeSource moves a series to another provider or episode order (SPEC
-// M11): the new episode list replaces the old, and each file follows its
+// ChangeSource moves a series to another provider or episode order:
+// the new episode list replaces the old, and each file follows its
 // episodes by air date and title, never by number alone. Monitoring follows
 // the episodes too. With dryRun nothing changes.
 func (s *Service) ChangeSource(ctx context.Context, a Actor, id int64, to SeriesRef, dryRun bool) (*SourcePlan, error) {
@@ -250,7 +250,7 @@ type MoveReport struct {
 }
 
 // MoveAllToTMDB moves every series on TheTVDB to TMDB, found by TVDB id, in
-// TMDB's own order (SPEC M11 step 4).
+// TMDB's own order.
 func (s *Service) MoveAllToTMDB(ctx context.Context, a Actor) (MoveReport, error) {
 	rep := MoveReport{Moved: []string{}, Failed: []string{}}
 	items, err := s.Store.Q.ListSeriesByProvider(ctx, TVDB)

@@ -13,7 +13,7 @@
 
 <div class="flex flex-wrap items-center gap-2">
 	<h1 class="mr-auto text-display-s font-semibold tracking-tight">History</h1>
-	<Input bind:value={actor} placeholder="Actor (sub, system, api:silo)" class="w-56" />
+	<Input bind:value={actor} placeholder="Actor (sub, system)" class="w-56" />
 	<Input bind:value={action} placeholder="Action (release.grabbed)" class="w-56" />
 </div>
 <div class="mt-6">

@@ -16,7 +16,7 @@ import (
 )
 
 // tmdbXem decides whether a TMDB series numbers its episodes as TheTVDB does,
-// by XEM's list of the series' TVDB episodes (SPEC M11). If so, the series is
+// by XEM's list of the series' TVDB episodes. If so, the series is
 // marked and gets XEM's scene numbering, as a TVDB series would; if not, any
 // scene numbering is cleared. XEM not answering keeps the last state. It
 // returns XEM's list when the series is on XEM and the check ran.

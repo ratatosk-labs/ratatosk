@@ -127,7 +127,7 @@ func New(c config.Client, s config.ClientSecret, hc *http.Client) Client {
 	return &SABnzbd{URL: c.URL, APIKey: s.APIKey, HTTP: hc}
 }
 
-// notSetUp is a client without its secret (SPEC §5: set on the Status page).
+// notSetUp is a client without its secret (set on the Status page).
 type notSetUp string
 
 func (n notSetUp) err() error {

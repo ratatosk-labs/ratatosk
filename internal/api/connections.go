@@ -18,7 +18,7 @@ import (
 )
 
 // conn is a service ratatosk talks to: does it answer, and where do its
-// secrets come from (SPEC §5).
+// secrets come from.
 type conn struct {
 	Name    string `json:"name"`
 	OK      bool   `json:"ok"`
@@ -177,7 +177,7 @@ type indexerRow struct {
 	Secret *secretState `json:"secret,omitempty"` // nil: it takes no key
 }
 
-// indexers reports every configured indexer (SPEC M9).
+// indexers reports every configured indexer.
 func (s *Server) indexers(r *http.Request, _ auth.User) (any, error) {
 	return s.indexerRows(r.Context()), nil
 }

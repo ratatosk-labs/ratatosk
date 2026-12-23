@@ -120,7 +120,7 @@ func TestDefaultsAndSecrets(t *testing.T) {
 	if c.Naming != defaults().Naming {
 		t.Errorf("naming defaults not applied: %+v", c.Naming)
 	}
-	if len(c.Secrets.SessionKey) != 32 || c.Secrets.Clients["sab"].APIKey != "sab" || c.Secrets.APIKey != "" {
+	if len(c.Secrets.SessionKey) != 32 || c.Secrets.Clients["sab"].APIKey != "sab" {
 		t.Errorf("secrets: %+v", c.Secrets)
 	}
 }

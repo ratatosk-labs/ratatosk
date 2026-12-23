@@ -1,5 +1,5 @@
 -- +goose Up
--- Quality profiles picked on the Profiles page (SPEC M10), used when the config file has no
+-- Quality profiles picked on the Profiles page, used when the config file has no
 -- profiles section: a TRaSH profile per library at the TRaSH commit it was adopted at.
 CREATE TABLE profile_selections (
     library    TEXT NOT NULL CHECK (library IN ('series', 'anime', 'movie')),

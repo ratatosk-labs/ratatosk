@@ -13,7 +13,7 @@ import (
 )
 
 // A TMDB series has TheTVDB's numbers when every regular episode XEM lists
-// exists with the same season, episode and absolute number (SPEC M11).
+// exists with the same season, episode and absolute number.
 func TestTvdbNumbering(t *testing.T) {
 	ep := func(season, number, abs int) db.Episode {
 		return db.Episode{Season: int64(season), Number: int64(number), Absolute: sql.NullInt64{Int64: int64(abs), Valid: abs > 0}}

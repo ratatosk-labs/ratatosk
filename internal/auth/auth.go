@@ -1,4 +1,4 @@
-// Package auth signs users in (SPEC §10) through OIDC (authorization code +
+// Package auth signs users in through OIDC (authorization code +
 // PKCE; the role comes from the groups claim at login), as the one local
 // admin, or not at all, and keeps them in an encrypted session cookie.
 package auth

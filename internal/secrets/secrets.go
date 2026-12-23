@@ -1,5 +1,5 @@
-// Package secrets keeps the service secrets set on the Status page (SPEC
-// §5): used when their environment variable is not set, encrypted in the
+// Package secrets keeps the service secrets set on the Status page:
+// used when their environment variable is not set, encrypted in the
 // database, applied like a config reload.
 package secrets
 

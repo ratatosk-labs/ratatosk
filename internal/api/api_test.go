@@ -132,15 +132,14 @@ func (s *fakeSAB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type env struct {
-	t    *testing.T
-	ctx  context.Context
-	dir  string
-	st   *store.Store
-	srv  *Server
-	h    http.Handler
-	cfg  *config.Config
-	sab  *fakeSAB
-	tvdb int
+	t   *testing.T
+	ctx context.Context
+	dir string
+	st  *store.Store
+	srv *Server
+	h   http.Handler
+	cfg *config.Config
+	sab *fakeSAB
 }
 
 func newEnv(t *testing.T) *env {
@@ -705,7 +704,8 @@ func TestConfigStatusBackground(t *testing.T) {
 	for _, s := range c.Secrets {
 		set[s.Name] = s.Set
 	}
-	if !set["RATATOSK_CLIENT_SAB_API_KEY"] || !set["RATATOSK_INDEXER_MAIN_API_KEY"] || set["RATATOSK_API_KEY"] {
+	_, compat := set["RATATOSK_API_KEY"] // there is no compat API
+	if !set["RATATOSK_CLIENT_SAB_API_KEY"] || !set["RATATOSK_INDEXER_MAIN_API_KEY"] || compat {
 		t.Errorf("secrets %+v", c.Secrets)
 	}
 	var st struct {
@@ -1333,7 +1333,7 @@ func TestActivityConfigProblem(t *testing.T) {
 	}
 }
 
-// A library without a root is off: adding to it is refused (SPEC §4).
+// A library without a root is off: adding to it is refused.
 func TestLibraryOff(t *testing.T) {
 	e := newEnv(t)
 	var res struct{ ID int64 }
@@ -1437,7 +1437,7 @@ func TestAddOnOtherProvider(t *testing.T) {
 }
 
 // The Status page's Indexers table: state, usage, where the key comes from,
-// and Retry now (SPEC M9).
+// and Retry now.
 func TestIndexersStatus(t *testing.T) {
 	e := newEnv(t)
 	e.cfg.Secrets.Env = map[string]bool{config.IndexerEnv("main"): true}
@@ -1462,5 +1462,23 @@ func TestIndexersStatus(t *testing.T) {
 	e.ok("GET", "/api/indexers", nil, &rows)
 	if rows[0].State != "not set up" {
 		t.Errorf("without a key %+v", rows)
+	}
+}
+
+// An unknown API route is a JSON 404, not the UI's index.html.
+func TestUnknownRoute(t *testing.T) {
+	e := newEnv(t)
+	if code := e.do("admin", "GET", "/api/nope", nil, nil); code != http.StatusNotFound {
+		t.Errorf("status %d", code)
+	}
+}
+
+// A title that names no folder must not make the root an item's folder.
+func TestNewFolder(t *testing.T) {
+	if _, err := newFolder("/media/tv", ""); err == nil {
+		t.Error("empty name accepted")
+	}
+	if p, err := newFolder("/media/tv", "Show (2020)"); err != nil || p != "/media/tv/Show (2020)" {
+		t.Errorf("%q %v", p, err)
 	}
 }

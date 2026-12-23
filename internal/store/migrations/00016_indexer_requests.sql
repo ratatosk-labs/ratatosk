@@ -1,5 +1,5 @@
 -- +goose Up
--- Each request to an indexer (SPEC M9): the counts against its limits come
+-- Each request to an indexer: the counts against its limits come
 -- from here, so they survive restarts. Pruned after 7 days.
 CREATE TABLE indexer_requests (
     indexer TEXT    NOT NULL,
