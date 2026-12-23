@@ -130,6 +130,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	admin("PUT /api/episodes/{id}", s.setEpisode)
 	admin("GET /api/items/{id}/rename", s.renamePreview)
 	admin("POST /api/items/{id}/rename", s.rename)
+	admin("POST /api/items/{id}/monitor-on-disk", s.monitorOnDiskHandler)
 	admin("DELETE /api/files/{id}", s.deleteFile)
 	admin("POST /api/items/{id}/files/delete", s.deleteFiles)
 	admin("PUT /api/files/{id}", s.reassign)

@@ -344,6 +344,8 @@
 							{#if it.kind === 'series'}
 								<DropdownMenu.Item onclick={() => ((selecting = !selecting), (picked = []))}>{selecting ? 'Stop selecting' : 'Select episodes…'}</DropdownMenu.Item>
 								<DropdownMenu.Item onclick={openMove}>Move to library…</DropdownMenu.Item>
+								<DropdownMenu.Item title="Monitor only the episodes with files, and the seasons that hold them"
+									onclick={() => act(() => api('POST', `/items/${id}/monitor-on-disk`).then(reload), 'Monitoring the episodes on disk')}>Monitor episodes on disk</DropdownMenu.Item>
 							{/if}
 							{#if it.seriesType === 'standard' || it.seriesType === 'daily'}
 								{@const other = it.seriesType === 'daily' ? 'standard' : 'daily'}

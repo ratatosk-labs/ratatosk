@@ -100,6 +100,23 @@ func importRequest(cfg *config.Config, f importFolder) (addRequest, error) {
 
 // monitorOnDisk leaves a new series monitored only where it has files: those
 // episodes, and their seasons, so episodes they gain later are monitored too.
+// monitorOnDiskHandler monitors a series as Library import does: only the
+// episodes with files, and the seasons that hold them.
+func (s *Server) monitorOnDiskHandler(r *http.Request, _ auth.User) (any, error) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return nil, err
+	}
+	it, err := s.Store.Q.GetItem(r.Context(), id)
+	if err != nil {
+		return nil, err
+	}
+	if it.Kind != "series" {
+		return nil, bad("only a series has episodes to monitor")
+	}
+	return nil, s.monitorOnDisk(r.Context(), id, it.Kind)
+}
+
 func (s *Server) monitorOnDisk(ctx context.Context, id int64, kind string) error {
 	if kind != "series" {
 		return nil

@@ -1049,6 +1049,22 @@ func TestLibraryImport(t *testing.T) {
 	if len(q) != 0 {
 		t.Errorf("import searched: queue %v", q)
 	}
+	// monitor-on-disk resets hand-made monitoring to the files
+	sid := items[0].ID
+	if items[0].Kind != "series" {
+		sid = items[1].ID
+	}
+	e.ok("PUT", fmt.Sprintf("/api/items/%d/seasons/2", sid), map[string]any{"monitored": true}, nil)
+	e.ok("POST", fmt.Sprintf("/api/items/%d/monitor-on-disk", sid), nil, nil)
+	var sd itemDetail
+	e.ok("GET", fmt.Sprintf("/api/items/%d", sid), nil, &sd)
+	for _, s := range sd.Seasons {
+		for _, ep := range s.Episodes {
+			if ep.Monitored != (ep.FileID != 0) {
+				t.Errorf("after monitor-on-disk: %+v", ep)
+			}
+		}
+	}
 	// manual import of the imported folder offers only what the library lacks
 	os.WriteFile(filepath.Join(show, "Season 01", "The.Show.S09E99.mkv"), make([]byte, 10), 0o644)
 	var mi struct{ Files []importer.ManualFile }
