@@ -23,8 +23,27 @@
 	const downloadId = page.url.searchParams.get('downloadId');
 	let rows = $state<Row[] | null>(null);
 	let loading = $state(false);
-	type Unknown = { path: string; kind?: Kind; term?: string }; // kind: a folder directly in a root, which can be added
+	type Unknown = { path: string; kind?: Kind; term?: string; folder?: string }; // kind: a folder directly in a root, which can be added; folder: a file's item folder
 	let unknown = $state<Unknown[]>([]);
+	// files inside a folder of the root are shown as that folder, with their count
+	const shown = $derived.by(() => {
+		const out: (Unknown & { files?: number })[] = [];
+		const folders = new Map<string, Unknown & { files: number }>();
+		for (const u of unknown) {
+			if (!u.folder) {
+				out.push(u);
+				continue;
+			}
+			const g = folders.get(u.folder);
+			if (g) g.files++;
+			else {
+				const n = { path: u.folder, files: 1 };
+				folders.set(u.folder, n);
+				out.push(n);
+			}
+		}
+		return out;
+	});
 	let details = $state<Record<string, ItemDetail>>({});
 	let grabbed = $state<Grabbed>({}); // what the download was grabbed as: its season is the default
 
@@ -197,9 +216,10 @@
 		<h2 class="mt-10 text-heading font-semibold">Unknown in root folders</h2>
 		<p class="text-caption text-fg-muted">Folders and files the library does not know. Add a folder as a new item with its files (or many at once on <a class="underline hover:text-fg" href="/library-import">Library import</a>), rescan an item to pick up its files, or import them here.</p>
 		<ul class="mt-3 space-y-1">
-			{#each unknown as u (u.path)}
+			{#each shown as u (u.path)}
 				<li class="flex items-center gap-2">
 					<button class="truncate font-mono text-mono-s text-fg-muted hover:text-fg hover:underline" onclick={() => ((path = u.path), scan(new Event('x')))}>{u.path}</button>
+					{#if u.files}<span class="shrink-0 text-caption text-fg-muted">{u.files} file{u.files === 1 ? '' : 's'} not matched</span>{/if}
 					{#if u.kind}
 						<Button size="sm" variant="ghost" class="h-6 shrink-0" onclick={() => ((ui.addFrom = { path: u.path, term: u.term ?? '' }), (ui.add = u.kind!))}>Add…</Button>
 					{/if}

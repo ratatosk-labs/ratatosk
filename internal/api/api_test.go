@@ -938,6 +938,21 @@ func TestAddFromUnknownFolder(t *testing.T) {
 	}
 }
 
+func TestTopFolder(t *testing.T) {
+	rs := config.ByKind{Series: "/media/tv", Movie: "/media/movies"}
+	for p, want := range map[string]string{
+		"/media/tv/Show [tvdbid-1]/Season 01/a.mkv": "/media/tv/Show [tvdbid-1]",
+		"/media/tv/Show [tvdbid-1]/a.mkv":           "/media/tv/Show [tvdbid-1]",
+		"/media/tv/Show [tvdbid-1]":                 "",
+		"/media/tv/loose.mkv":                       "",
+		"/elsewhere/x/y.mkv":                        "",
+	} {
+		if got := topFolder(p, rs); got != want {
+			t.Errorf("%s: %q, want %q", p, got, want)
+		}
+	}
+}
+
 func TestFolderIDs(t *testing.T) {
 	for _, c := range []struct {
 		name, kind string
@@ -1035,6 +1050,36 @@ func TestLibraryImport(t *testing.T) {
 	e.ok("POST", "/api/library/import", []map[string]any{{"path": again, "tvdbId": 77}}, &task)
 	if done := waitTask(t, e, task.ID); !strings.Contains(done.Error, "1 failed") {
 		t.Errorf("duplicate: %+v", done)
+	}
+}
+
+// A source change renames the series' folder and files, so they carry the
+// new provider's id and numbering.
+func TestSourceChangeRenames(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.Naming.Series = "{Series Title} ({Year}) [{Series ProviderId}]"
+	old := filepath.Join(e.dir, "tv", "The Show (2024) [tvdbid-77]")
+	os.MkdirAll(filepath.Join(old, "Season 01"), 0o755)
+	os.WriteFile(filepath.Join(old, "Season 01", "The.Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"), make([]byte, 10), 0o644)
+	var res struct{ ID int64 }
+	e.ok("POST", "/api/items", map[string]any{"kind": "series", "provider": "tvdb", "tvdbId": 77, "path": old, "monitored": true}, &res)
+
+	e.ok("POST", fmt.Sprintf("/api/items/%d/source", res.ID), map[string]any{"provider": "tmdb"}, nil)
+	var d itemDetail
+	e.ok("GET", fmt.Sprintf("/api/items/%d", res.ID), nil, &d)
+	want := filepath.Join(e.dir, "tv", "The Show (2024) [tmdbid-1077]")
+	if d.Path != want || len(d.Files) != 1 {
+		t.Fatalf("after source change %+v", d)
+	}
+	if _, err := os.Stat(old); err == nil {
+		t.Error("the old folder is still there")
+	}
+	rel := d.Files[0].Path
+	if strings.Contains(rel, "WEB-DL.DDP5.1") {
+		t.Errorf("file not renamed: %s", rel)
+	}
+	if _, err := os.Stat(filepath.Join(want, rel)); err != nil {
+		t.Errorf("renamed file: %v", err)
 	}
 }
 

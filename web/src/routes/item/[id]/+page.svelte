@@ -108,7 +108,14 @@
 			setFolded(new Set(seasons.filter((s) => !s.monitored || (many && s.number !== newest)).map((s) => s.number)), true);
 		}
 	}
-	const load = () => api<ItemDetail>('GET', '/items/' + id).then(show);
+	// files whose names no longer match the naming templates: a label offers the rename
+	let renameCount = $state(0);
+	const countRenames = (forId: number) =>
+		isAdmin() &&
+		api<unknown[]>('GET', `/items/${forId}/rename`, undefined, { quiet: true })
+			.then((p) => forId === id && (renameCount = p?.length ?? 0))
+			.catch(() => {});
+	const load = () => api<ItemDetail>('GET', '/items/' + id).then((v) => (show(v), countRenames(v.id)));
 	$effect(() => {
 		load();
 		loadConfig();
@@ -291,6 +298,9 @@
 				<Badge variant="mono" title={it.episodeGroup ? 'Follows a TMDB episode group' : undefined}>{providerId(it)}{it.episodeGroup ? ' · episode group' : ''}</Badge>
 				{#if it.tvdbNumbering}<Badge variant="outline" title="TMDB numbers this series as TheTVDB does (checked against XEM), so XEM's scene numbering and names apply">XEM</Badge>{/if}
 				<Badge variant={it.monitored ? 'success' : 'muted'}>{it.monitored ? 'Monitored' : 'Unmonitored'}</Badge>
+				{#if renameCount && isAdmin()}
+					<button onclick={openRename} title="Their names no longer match the naming templates"><Badge variant="warning">{renameCount} file{renameCount === 1 ? '' : 's'} to rename</Badge></button>
+				{/if}
 			</div>
 			{#if it.meta.overview}<p class="mt-3 max-w-3xl text-body text-fg-muted">{it.meta.overview}</p>{/if}
 			<p class="mt-2 font-mono text-mono-s text-fg-subtle">{it.path} · {size(it.size)}</p>

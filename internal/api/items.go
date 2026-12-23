@@ -716,6 +716,8 @@ type unknownEntry struct {
 	// the ids the folder's name carries ([tvdbid-N], {tmdb-N}, …): movies by TMDB only
 	TvdbID int `json:"tvdbId,omitempty"`
 	TmdbID int `json:"tmdbId,omitempty"`
+	// a file deeper in a root: the folder directly in the root it is in
+	Folder string `json:"folder,omitempty"`
 }
 
 var (
@@ -769,7 +771,7 @@ func (s *Server) unknownEntries(ctx context.Context) ([]unknownEntry, error) {
 	}
 	out := []unknownEntry{}
 	for _, p := range paths {
-		e := unknownEntry{Path: p}
+		e := unknownEntry{Path: p, Folder: topFolder(p, rs)}
 		if fi, err := os.Stat(p); err == nil && fi.IsDir() {
 			e.Kind = kinds[filepath.Dir(p)]
 		}
@@ -781,6 +783,23 @@ func (s *Server) unknownEntries(ctx context.Context) ([]unknownEntry, error) {
 	}
 	s.unknownCount.n.Store(int64(len(out)))
 	return out, nil
+}
+
+// topFolder is the folder directly in a root that holds p, when p lies deeper.
+func topFolder(p string, rs config.ByKind) string {
+	for _, root := range []string{rs.Series, rs.Anime, rs.Movie} {
+		if root == "" {
+			continue
+		}
+		rel, err := filepath.Rel(filepath.Clean(root), p)
+		if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+			continue
+		}
+		if first, rest, deeper := strings.Cut(rel, string(filepath.Separator)); deeper && rest != "" {
+			return filepath.Join(root, first)
+		}
+	}
+	return ""
 }
 
 // folderTerm is what a folder's name says to look it up by: "tvdb:N" or

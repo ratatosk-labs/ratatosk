@@ -241,6 +241,7 @@ type MoveReport struct {
 	Moved  []string `json:"moved"`
 	Failed []string `json:"failed"` // "title: reason"
 	Left   int      `json:"left"`   // files left to map by hand
+	IDs    []int64  `json:"-"`      // the moved series
 }
 
 // MoveAllToTMDB moves every series on TheTVDB to TMDB, found by TVDB id, in
@@ -260,6 +261,7 @@ func (s *Service) MoveAllToTMDB(ctx context.Context, a Actor) (MoveReport, error
 			var p *SourcePlan
 			if p, err = s.ChangeSource(ctx, a, it.ID, SeriesRef{Provider: TMDB, ID: tmdb}, false); err == nil {
 				rep.Moved = append(rep.Moved, it.Title)
+				rep.IDs = append(rep.IDs, it.ID)
 				rep.Left += p.Left
 				continue
 			}

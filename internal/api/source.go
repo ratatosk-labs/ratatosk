@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/ratatosk-labs/yggdrasil/metadata"
 	"ratatosk/internal/auth"
+	"ratatosk/internal/importer"
 	"ratatosk/internal/library"
 	"ratatosk/internal/store/db"
 )
@@ -99,13 +101,45 @@ func (s *Server) setSource(r *http.Request, u auth.User) (any, error) {
 	default:
 		return nil, bad("provider must be tmdb or tvdb")
 	}
-	return s.Lib.ChangeSource(r.Context(), actor(u), it.ID, to, req.DryRun)
+	plan, err := s.Lib.ChangeSource(r.Context(), actor(u), it.ID, to, req.DryRun)
+	if err != nil || req.DryRun {
+		return plan, err
+	}
+	if err := s.renameAfterSource(r.Context(), u, it.ID); err != nil {
+		return nil, fmt.Errorf("source changed, but renaming failed: %w", err)
+	}
+	return plan, nil
+}
+
+// renameAfterSource renames a series' folder and files after its source
+// changed, so they carry the new provider's id and numbering (owner decision
+// 2026-12-23): a stale [tmdbid-N] folder would otherwise mislead a later
+// Library import, and files would keep the old numbers.
+func (s *Server) renameAfterSource(ctx context.Context, u auth.User, id int64) error {
+	it, err := s.Store.Q.GetItem(ctx, id)
+	if err != nil {
+		return err
+	}
+	folder := filepath.Join(filepath.Dir(it.Path), importer.SeriesFolder(s.Config().Naming, importer.NameData{Title: it.Title,
+		Year: int(it.Year.Int64), TvdbID: int(it.TvdbID.Int64), TmdbID: int(it.TmdbID.Int64), ImdbID: it.ImdbID.String, Provider: it.Provider}))
+	if folder != it.Path {
+		if err := s.Lib.Move(ctx, actor(u), id, folder, it.SeriesType.String, it.Profile); err != nil {
+			return err
+		}
+	}
+	_, err = s.renameFiles(ctx, u, id, nil)
+	return err
 }
 
 // moveToTMDB moves every series on TheTVDB to TMDB, in one task.
 func (s *Server) moveToTMDB(_ *http.Request, u auth.User) (any, error) {
 	return TaskStarted{s.start(u, "Move series from TheTVDB to TMDB", nil, func(ctx context.Context) (string, error) {
 		rep, err := s.Lib.MoveAllToTMDB(ctx, actor(u))
+		for _, id := range rep.IDs {
+			if rerr := s.renameAfterSource(ctx, u, id); rerr != nil {
+				rep.Failed = append(rep.Failed, fmt.Sprintf("renaming item %d: %v", id, rerr))
+			}
+		}
 		res := fmt.Sprintf("%d moved, %d failed, %d files to map by hand", len(rep.Moved), len(rep.Failed), rep.Left)
 		if len(rep.Failed) > 0 {
 			res += ": " + strings.Join(rep.Failed, "; ")
