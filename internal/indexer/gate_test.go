@@ -2,11 +2,9 @@ package indexer
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -264,13 +262,5 @@ func TestCancelledNoBackoff(t *testing.T) {
 	}
 	if st := c.status(context.Background(), "main"); st.Level != 0 || !st.DisabledTill.IsZero() {
 		t.Errorf("backed off after a cancel: %+v", st)
-	}
-}
-
-func TestRedact(t *testing.T) {
-	key := "a+b/c"
-	err := redact(fmt.Errorf("get: %w", &url.Error{Op: "Get", URL: "http://x/api?apikey=" + url.QueryEscape(key), Err: context.Canceled}), key)
-	if strings.Contains(err.Error(), "a+b") || strings.Contains(err.Error(), url.QueryEscape(key)) || !errors.Is(err, context.Canceled) {
-		t.Errorf("%v", err)
 	}
 }

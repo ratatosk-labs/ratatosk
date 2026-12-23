@@ -264,3 +264,24 @@ func TestTVDBSecrets(t *testing.T) {
 		t.Errorf("pin %q", c.Secrets.TVDBPIN)
 	}
 }
+
+func TestWithin(t *testing.T) {
+	for _, c := range []struct {
+		root, p, rel string
+		ok           bool
+	}{
+		{"/media/tv", "/media/tv", ".", true},
+		{"/media/tv", "/media/tv/Show/S01", "Show/S01", true},
+		{"/media/tv/", "/media/tv/..Show", "..Show", true}, // a name starting with dots is inside
+		{"/media/tv", "/media/tv2/Show", "", false},
+		{"/media/tv", "/media", "", false},
+		{"", "/media/tv", "", false},
+	} {
+		if rel, ok := Within(c.root, c.p); rel != c.rel || ok != c.ok {
+			t.Errorf("Within(%q, %q) = %q %v", c.root, c.p, rel, ok)
+		}
+	}
+	if Inside("/media/tv", "/media/tv") || !Inside("/media/tv/Show", "/media/movies", "/media/tv") {
+		t.Error("Inside")
+	}
+}

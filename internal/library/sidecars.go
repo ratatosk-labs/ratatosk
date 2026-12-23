@@ -17,9 +17,8 @@ import (
 // it, deleted with it. Other videos are never sidecars, and a file whose
 // name starts with two videos' names belongs to the longer one.
 
-func stem(name string) string { return strings.TrimSuffix(name, filepath.Ext(name)) }
-
-func isVideo(name string) bool { return parse.IsVideo("series", name) || parse.IsVideo("movie", name) }
+// Stem is a file name without its extension.
+func Stem(name string) string { return strings.TrimSuffix(name, filepath.Ext(name)) }
 
 // sidecars lists the names of a video's sidecars in its folder.
 func sidecars(video string) []string {
@@ -27,17 +26,17 @@ func sidecars(video string) []string {
 	if err != nil {
 		return nil
 	}
-	own := stem(filepath.Base(video))
+	own := Stem(filepath.Base(video))
 	var stems []string // of the folder's videos
 	for _, e := range entries {
-		if !e.IsDir() && isVideo(e.Name()) {
-			stems = append(stems, stem(e.Name()))
+		if !e.IsDir() && parse.IsVideo("", e.Name()) {
+			stems = append(stems, Stem(e.Name()))
 		}
 	}
 	var out []string
 	for _, e := range entries {
 		n := e.Name()
-		if (!e.IsDir() && isVideo(n)) || !belongs(n, own) {
+		if (!e.IsDir() && parse.IsVideo("", n)) || !belongs(n, own) {
 			continue
 		}
 		longer := false
@@ -60,7 +59,7 @@ func belongs(name, stem string) bool {
 // MoveSidecars moves a video's sidecars along with the video, now at dst
 // (call it after moving the video). One is never put over an existing file.
 func MoveSidecars(src, dst string) {
-	from, to := stem(filepath.Base(src)), stem(filepath.Base(dst))
+	from, to := Stem(filepath.Base(src)), Stem(filepath.Base(dst))
 	for _, n := range sidecars(src) {
 		target := filepath.Join(filepath.Dir(dst), to+n[len(from):])
 		if _, err := os.Lstat(target); err == nil {

@@ -10,8 +10,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"time"
+
+	"github.com/ratatosk-labs/yggdrasil/redact"
 
 	"ratatosk/internal/config"
 )
@@ -63,7 +64,7 @@ func FetchNZB(ctx context.Context, client *http.Client, url string) ([]byte, err
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, redact(err)
+		return nil, redact.Err(err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
@@ -136,15 +137,3 @@ func (n notSetUp) err() error {
 func (n notSetUp) Add(context.Context, []byte, string, string) (string, error) { return "", n.err() }
 func (n notSetUp) Items(context.Context) ([]Item, error)                       { return nil, n.err() }
 func (n notSetUp) Remove(context.Context, string, bool) error                  { return n.err() }
-
-// redact drops the query (API keys) from the URL in a transport error.
-func redact(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		if u, perr := url.Parse(ue.URL); perr == nil {
-			u.RawQuery = ""
-			ue.URL = u.String()
-		}
-	}
-	return err
-}

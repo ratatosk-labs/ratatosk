@@ -46,7 +46,7 @@ func importSubtitles(mode, downloads, src, dst string) []string {
 		case slices.Contains(subtitleExts, strings.ToLower(filepath.Ext(p))):
 			lang, tags := parse.SubtitleLanguage(d.Name())
 			subs = append(subs, subtitle{path: p, lang: lang, ext: filepath.Ext(p), tags: tags})
-		case isVideo("", d.Name()) && !library.IsSample(d.Name()):
+		case parse.IsVideo("", d.Name()) && !library.IsSample(d.Name()):
 			videos++
 		}
 		return nil
@@ -54,11 +54,11 @@ func importSubtitles(mode, downloads, src, dst string) []string {
 	if len(subs) == 0 {
 		return nil
 	}
-	own := strings.ToLower(stem(filepath.Base(src)))
+	own := strings.ToLower(library.Stem(filepath.Base(src)))
 	info, _ := parse.Path("series", src)
 	var matched []subtitle
 	for _, s := range subs {
-		if strings.HasPrefix(strings.ToLower(stem(filepath.Base(s.path))), own) {
+		if strings.HasPrefix(strings.ToLower(library.Stem(filepath.Base(s.path))), own) {
 			matched = append(matched, s)
 			continue
 		}
@@ -84,7 +84,7 @@ func importSubtitles(mode, downloads, src, dst string) []string {
 	}
 	slices.SortStableFunc(matched, func(a, b subtitle) int { return cmp.Compare(a.path, b.path) })
 	copyNo := map[string]int{}
-	base := stem(dst)
+	base := library.Stem(dst)
 	var placed []string
 	for _, s := range matched {
 		k := key(s)
@@ -118,5 +118,3 @@ func importSubtitles(mode, downloads, src, dst string) []string {
 	}
 	return placed
 }
-
-func stem(name string) string { return strings.TrimSuffix(name, filepath.Ext(name)) }

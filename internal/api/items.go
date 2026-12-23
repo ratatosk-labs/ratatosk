@@ -17,12 +17,14 @@ import (
 	"time"
 
 	"github.com/ratatosk-labs/yggdrasil/metadata"
+
 	"ratatosk/internal/auth"
 	"ratatosk/internal/config"
 	"ratatosk/internal/importer"
 	"ratatosk/internal/library"
 	"ratatosk/internal/parse"
 	"ratatosk/internal/scheduler"
+	"ratatosk/internal/store"
 	"ratatosk/internal/store/db"
 	"ratatosk/internal/tracks"
 )
@@ -279,7 +281,7 @@ func (s *Server) lookup(r *http.Request, _ auth.User) (any, error) {
 		}
 		for _, m := range ms {
 			v := lookupResult{Kind: "movie", TmdbID: m.TmdbID, Title: m.Title, Year: m.Year, Overview: m.Overview, Poster: m.Poster, Status: m.Status}
-			if it, err := s.Store.Q.GetMovieByTmdb(ctx, nullInt(m.TmdbID)); err == nil {
+			if it, err := s.Store.Q.GetMovieByTmdb(ctx, store.NullInt(m.TmdbID)); err == nil {
 				v.LibraryID, v.Queued = it.ID, queued[it.ID]
 			}
 			out = append(out, v)
@@ -847,8 +849,8 @@ func topFolder(p string, rs config.ByKind) string {
 		if root == "" {
 			continue
 		}
-		rel, err := filepath.Rel(filepath.Clean(root), p)
-		if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		rel, ok := config.Within(root, p)
+		if !ok || rel == "." {
 			continue
 		}
 		if first, rest, deeper := strings.Cut(rel, string(filepath.Separator)); deeper && rest != "" {

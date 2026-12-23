@@ -7,10 +7,9 @@ import (
 	"strings"
 	"unicode"
 
+	"ratatosk/internal/parse"
+
 	"github.com/dlclark/regexp2/v2"
-	"golang.org/x/text/runes"
-	"golang.org/x/text/transform"
-	"golang.org/x/text/unicode/norm"
 )
 
 var (
@@ -27,15 +26,7 @@ func CleanTitle(s string) string {
 	s = strings.ReplaceAll(s, "&", "and")
 	s = strings.ReplaceAll(s, "/", " ")
 	s, _ = scenifyRemove.Replace(s, "", -1, -1)
-	return removeDiacritics(s)
-}
-
-func removeDiacritics(s string) string {
-	out, _, err := transform.String(transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC), s)
-	if err != nil {
-		return s
-	}
-	return out
+	return parse.RemoveAccent(s)
 }
 
 func titleThe(s string) string {
@@ -74,7 +65,7 @@ func firstCharacter(s string) string {
 	r := []rune(s)
 	for i := 0; i < 2 && i < len(r); i++ {
 		if unicode.IsLetter(r[i]) || unicode.IsDigit(r[i]) {
-			return removeDiacritics(strings.ToUpper(string(r[i])))
+			return parse.RemoveAccent(strings.ToUpper(string(r[i])))
 		}
 	}
 	return "_"

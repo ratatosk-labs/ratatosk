@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ratatosk-labs/yggdrasil/redact"
+
 	"ratatosk/internal/config"
 )
 
@@ -132,7 +134,7 @@ func (c *Client) Download(ctx context.Context, rel Release, fetch func(ctx conte
 	}()
 	key := c.key(ix)
 	body, err = fetch(ctx, WithKey(rel.DownloadURL, key))
-	return body, redact(err, key)
+	return body, redact.Err(err, key)
 }
 
 // noteRSS keeps an indexer's last RSS read for the Status page.

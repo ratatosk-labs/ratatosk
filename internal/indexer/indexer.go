@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -17,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ratatosk-labs/yggdrasil/redact"
 
 	"ratatosk/internal/metrics"
 )
@@ -164,31 +165,6 @@ func (c *Client) key(ix Indexer) string {
 	return c.Key(ix.Name)
 }
 
-func redact(err error, key string) error {
-	if key == "" || err == nil {
-		return err
-	}
-	hide := strings.NewReplacer(key, "***", url.QueryEscape(key), "***").Replace
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		ue.URL = hide(ue.URL)
-	}
-	if msg := hide(err.Error()); msg != err.Error() {
-		return &redacted{msg, err}
-	}
-	return err
-}
-
-// redacted is an error with the key hidden from its message; it still
-// unwraps, so a cancelled request is not taken for a failing indexer.
-type redacted struct {
-	msg string
-	err error
-}
-
-func (r *redacted) Error() string { return r.msg }
-func (r *redacted) Unwrap() error { return r.err }
-
 // do sends one Newznab request to ix after its gate allows it, and records
 // it. The body is returned once it is not a Newznab error document.
 func (c *Client) do(ctx context.Context, ix Indexer, kind string, auto bool, params url.Values) (body []byte, err error) {
@@ -212,17 +188,17 @@ func (c *Client) do(ctx context.Context, ix Indexer, kind string, auto bool, par
 	u := ix.URL + "?" + params.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return nil, redact(err, key)
+		return nil, redact.Err(err, key)
 	}
 	req.Header.Set("User-Agent", c.UserAgent)
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", ix.Title, redact(err, key))
+		return nil, fmt.Errorf("%s: %w", ix.Title, redact.Err(err, key))
 	}
 	defer resp.Body.Close()
 	body, err = io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", ix.Title, redact(err, key))
+		return nil, fmt.Errorf("%s: %w", ix.Title, redact.Err(err, key))
 	}
 	if code, desc, ok := newznabErrorDoc(body); ok {
 		return nil, newznabFailure(code, desc).wrap(ix.Title)

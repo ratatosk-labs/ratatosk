@@ -190,8 +190,12 @@ func reverse(s string) string {
 	return string(r)
 }
 
-// IsVideo reports whether name has a media extension known to kind's app.
+// IsVideo reports whether name has a media extension known to kind's app
+// (to either app when kind is "").
 func IsVideo(kind, name string) bool {
+	if kind == "" {
+		return IsVideo("series", name) || IsVideo("movie", name)
+	}
 	_, ok := appFor(kind).mediaExt[strings.ToLower(pathExtension(name))]
 	return ok
 }

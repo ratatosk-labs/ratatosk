@@ -78,3 +78,6 @@ func (c Cache) Get(ctx context.Context, key string) ([]byte, time.Time, bool) {
 func (c Cache) Put(ctx context.Context, key string, body []byte, fetched time.Time) {
 	_ = c.Q.PutCache(ctx, db.PutCacheParams{Key: key, FetchedAt: fetched.UTC().Format(time.RFC3339), Body: body})
 }
+
+// NullInt is n as a nullable column, NULL for 0.
+func NullInt(n int) sql.NullInt64 { return sql.NullInt64{Int64: int64(n), Valid: n != 0} }

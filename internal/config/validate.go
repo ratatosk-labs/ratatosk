@@ -227,9 +227,9 @@ func (c *Config) validate() []error {
 
 // overlap reports whether two folders are the same or one holds the other.
 func overlap(a, b string) bool {
-	a, b = filepath.Clean(a), filepath.Clean(b)
-	sep := string(filepath.Separator)
-	return a == b || strings.HasPrefix(a, strings.TrimSuffix(b, sep)+sep) || strings.HasPrefix(b, strings.TrimSuffix(a, sep)+sep)
+	_, aInB := Within(b, a)
+	_, bInA := Within(a, b)
+	return aInB || bInA
 }
 
 func (p Profile) validate(path string) []error {

@@ -142,15 +142,22 @@ func (c *Config) InRoot(path string) bool {
 	return Inside(path, r.Series, r.Anime, r.Movie)
 }
 
+// Within reports whether p is root or lies inside it, and p relative to root.
+func Within(root, p string) (string, bool) {
+	if root == "" {
+		return "", false
+	}
+	rel, err := filepath.Rel(filepath.Clean(root), filepath.Clean(p))
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return rel, true
+}
+
 // Inside reports an absolute path strictly inside one of the roots.
 func Inside(path string, roots ...string) bool {
-	p := filepath.Clean(path)
 	for _, root := range roots {
-		if root == "" || !filepath.IsAbs(p) {
-			continue
-		}
-		rel, err := filepath.Rel(filepath.Clean(root), p)
-		if err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, "../") {
+		if rel, ok := Within(root, path); ok && rel != "." && filepath.IsAbs(path) {
 			return true
 		}
 	}

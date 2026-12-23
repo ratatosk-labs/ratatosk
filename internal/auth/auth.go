@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hkdf"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -85,16 +86,25 @@ type Store interface {
 	SetSecret(ctx context.Context, name, value string) error
 }
 
+// NewAEAD derives a key for purpose from the session key (HKDF-SHA256), so
+// each use of the session key gets its own, and makes an AES-GCM of it.
+func NewAEAD(sessionKey []byte, purpose string) (cipher.AEAD, error) {
+	key, err := hkdf.Key(sha256.New, sessionKey, nil, purpose, 32)
+	if err != nil {
+		return nil, err
+	}
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCM(block)
+}
+
 // New prepares login for the configured mode. An OIDC provider is
 // discovered on first use, so ratatosk starts while the issuer is down.
 // sessionKey encrypts cookies.
 func New(ctx context.Context, c *config.Config, sessionKey []byte, st Store) (*Auth, error) {
-	key := sha256.Sum256(sessionKey)
-	block, err := aes.NewCipher(key[:])
-	if err != nil {
-		return nil, err
-	}
-	aead, err := cipher.NewGCM(block)
+	aead, err := NewAEAD(sessionKey, "ratatosk session cookies")
 	if err != nil {
 		return nil, err
 	}

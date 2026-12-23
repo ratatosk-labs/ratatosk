@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/ratatosk-labs/yggdrasil/metadata"
+
+	"ratatosk/internal/store"
 	"ratatosk/internal/store/db"
 )
 
@@ -225,7 +227,7 @@ func regular(eps []metadata.Episode) int {
 func asRows(eps []metadata.Episode) []db.Episode {
 	out := make([]db.Episode, 0, len(eps))
 	for _, e := range eps {
-		out = append(out, db.Episode{Season: int64(e.Season), Number: int64(e.Number), Absolute: nullInt(e.Absolute)})
+		out = append(out, db.Episode{Season: int64(e.Season), Number: int64(e.Number), Absolute: store.NullInt(e.Absolute)})
 	}
 	return out
 }

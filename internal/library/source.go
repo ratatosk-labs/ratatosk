@@ -10,6 +10,8 @@ import (
 	"unicode"
 
 	"github.com/ratatosk-labs/yggdrasil/metadata"
+
+	"ratatosk/internal/store"
 	"ratatosk/internal/store/db"
 )
 
@@ -102,7 +104,7 @@ func (s *Service) ChangeSource(ctx context.Context, a Actor, id int64, to Series
 	from := ItemRef(it)
 	err = s.tx(ctx, func(q *db.Queries) error {
 		if err := q.SetSeriesSource(ctx, db.SetSeriesSourceParams{ID: id, Provider: to.Provider,
-			TvdbID: nullInt(m.TvdbID), TmdbID: nullInt(m.TmdbID), EpisodeGroup: to.Group}); err != nil {
+			TvdbID: store.NullInt(m.TvdbID), TmdbID: store.NullInt(m.TmdbID), EpisodeGroup: to.Group}); err != nil {
 			return err
 		}
 		if err := s.updateMeta(ctx, q, id, m); err != nil {

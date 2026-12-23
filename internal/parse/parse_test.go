@@ -158,10 +158,10 @@ func TestCache(t *testing.T) {
 		t.Error("unparsable title parsed")
 	}
 	c.Movie("Film.2020.1080p.WEB-DL-NTb") // evicts the oldest
-	if c.ll.Len() != 2 {
-		t.Errorf("cache holds %d entries", c.ll.Len())
+	if c.lru.Len() != 2 {
+		t.Errorf("cache holds %d entries", c.lru.Len())
 	}
-	if _, ok := c.items[cacheKey{"series", "Show.S01E01.1080p.WEB-DL-NTb"}]; ok {
+	if c.lru.Contains(cacheKey{"series", "Show.S01E01.1080p.WEB-DL-NTb"}) {
 		t.Error("least recently used entry kept")
 	}
 }

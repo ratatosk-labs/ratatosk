@@ -2,6 +2,10 @@ package secrets
 
 import (
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"os"
 	"path/filepath"
@@ -91,5 +95,35 @@ func TestServiceSecrets(t *testing.T) {
 	}
 	if v, _ := st.Secret(ctx, prefix+config.IndexerEnv("main")); v != "" {
 		t.Errorf("still stored: %q", v)
+	}
+}
+
+// A secret sealed before the key came from HKDF still loads, and is sealed
+// again under the new key.
+func TestLegacySealed(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "ratatosk.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	key := []byte("0123456789abcdef0123456789abcdef")
+	old := sha256.Sum256(append([]byte("ratatosk service secrets\x00"), key...))
+	block, _ := aes.NewCipher(old[:])
+	gcm, _ := cipher.NewGCM(block)
+	nonce := make([]byte, gcm.NonceSize())
+	name := "RATATOSK_INDEXER_MAIN_API_KEY"
+	sealed := base64.StdEncoding.EncodeToString(gcm.Seal(nonce, nonce, []byte("ixkey"), []byte(name)))
+	if _, err := st.DB.Exec(`INSERT INTO auth_secrets (name, value) VALUES (?, ?)`, prefix+name, sealed); err != nil {
+		t.Fatal(err)
+	}
+	m, err := New(ctx, st, key)
+	if err != nil || (*m.vals.Load())[name] != "ixkey" {
+		t.Fatalf("legacy secret not loaded: %v %v", *m.vals.Load(), err)
+	}
+	var now string
+	st.DB.QueryRow(`SELECT value FROM auth_secrets WHERE name = ?`, prefix+name).Scan(&now)
+	if v, err := open(m.aead, name, now); err != nil || v != "ixkey" {
+		t.Errorf("not sealed again under the new key: %q %v", v, err)
 	}
 }

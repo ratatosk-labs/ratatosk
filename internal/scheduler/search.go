@@ -7,11 +7,14 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
-	"ratatosk/internal/scene"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"ratatosk/internal/scene"
+
+	"golang.org/x/sync/singleflight"
 
 	"ratatosk/internal/cf"
 	"ratatosk/internal/decide"
@@ -38,6 +41,7 @@ type Searcher struct {
 
 	mu       sync.Mutex
 	cache    map[string]cachedReleases // indexer + query → releases
+	inflight singleflight.Group        // the same query from two searches at once is asked once
 	sessions map[int64]*Session
 	nextID   int64
 }

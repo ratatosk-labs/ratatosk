@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"ratatosk/internal/auth"
 	"ratatosk/internal/config"
 	"ratatosk/internal/library"
 	"ratatosk/internal/store"
@@ -47,36 +48,56 @@ type Manager struct {
 // session key. One that no longer decrypts (the session key changed) is
 // dropped with a warning: it has to be set again.
 func New(ctx context.Context, st *store.Store, sessionKey []byte) (*Manager, error) {
-	key := sha256.Sum256(append([]byte("ratatosk service secrets\x00"), sessionKey...))
-	block, err := aes.NewCipher(key[:])
+	aead, err := auth.NewAEAD(sessionKey, "ratatosk service secrets")
 	if err != nil {
 		return nil, err
 	}
-	aead, err := cipher.NewGCM(block)
+	// secrets sealed before the key came from HKDF are sealed again below
+	old := sha256.Sum256(append([]byte("ratatosk service secrets\x00"), sessionKey...))
+	block, err := aes.NewCipher(old[:])
+	if err != nil {
+		return nil, err
+	}
+	legacy, err := cipher.NewGCM(block)
 	if err != nil {
 		return nil, err
 	}
 	m := &Manager{Store: st, aead: aead}
+	type row struct{ name, sealed string }
+	var stored []row
 	rows, err := st.DB.QueryContext(ctx, `SELECT name, value FROM auth_secrets WHERE name LIKE ?`, prefix+"%")
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	vals := map[string]string{}
 	for rows.Next() {
-		var name, sealed string
-		if err := rows.Scan(&name, &sealed); err != nil {
+		var r row
+		if err := rows.Scan(&r.name, &r.sealed); err != nil {
+			rows.Close()
 			return nil, err
 		}
-		name = strings.TrimPrefix(name, prefix)
-		if v, err := m.open(name, sealed); err != nil {
-			slog.Warn("secrets: cannot decrypt a stored secret (the session key changed?): set it again", "name", name)
-		} else {
-			vals[name] = v
+		stored = append(stored, row{strings.TrimPrefix(r.name, prefix), r.sealed})
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	vals := map[string]string{}
+	for _, r := range stored {
+		v, err := open(m.aead, r.name, r.sealed)
+		if err != nil {
+			if v, err = open(legacy, r.name, r.sealed); err == nil {
+				if _, uerr := st.DB.ExecContext(ctx, `UPDATE auth_secrets SET value = ? WHERE name = ?`, m.seal(r.name, v), prefix+r.name); uerr != nil {
+					slog.Warn("secrets: not sealed again under the new key", "name", r.name, "err", uerr)
+				}
+			}
 		}
+		if err != nil {
+			slog.Warn("secrets: cannot decrypt a stored secret (the session key changed?): set it again", "name", r.name)
+			continue
+		}
+		vals[r.name] = v
 	}
 	m.vals.Store(&vals)
-	return m, rows.Err()
+	return m, nil
 }
 
 func (m *Manager) seal(name, v string) string {
@@ -85,13 +106,13 @@ func (m *Manager) seal(name, v string) string {
 	return base64.StdEncoding.EncodeToString(m.aead.Seal(nonce, nonce, []byte(v), []byte(name)))
 }
 
-func (m *Manager) open(name, sealed string) (string, error) {
+func open(aead cipher.AEAD, name, sealed string) (string, error) {
 	b, err := base64.StdEncoding.DecodeString(sealed)
-	if err != nil || len(b) < m.aead.NonceSize() {
+	if err != nil || len(b) < aead.NonceSize() {
 		return "", errors.New("malformed")
 	}
-	n := m.aead.NonceSize()
-	v, err := m.aead.Open(nil, b[:n], b[n:], []byte(name))
+	n := aead.NonceSize()
+	v, err := aead.Open(nil, b[:n], b[n:], []byte(name))
 	return string(v), err
 }
 

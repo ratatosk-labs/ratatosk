@@ -20,6 +20,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/ratatosk-labs/yggdrasil/metadata"
+
 	"ratatosk/internal/auth"
 	"ratatosk/internal/config"
 	"ratatosk/internal/decide"
@@ -29,10 +30,9 @@ import (
 	"ratatosk/internal/library"
 	"ratatosk/internal/quality"
 	"ratatosk/internal/scheduler"
+	"ratatosk/internal/store"
 	"ratatosk/internal/store/db"
 )
-
-func nullInt(n int) sql.NullInt64 { return sql.NullInt64{Int64: int64(n), Valid: n != 0} }
 
 func idTerm(term, prefix string) (int, bool) {
 	rest, ok := strings.CutPrefix(strings.ToLower(term), prefix+":")
@@ -80,12 +80,12 @@ func (s *Server) lookupSeries(ctx context.Context, term, provider string) ([]met
 // seriesInLibrary finds the library's series for a lookup result.
 func (s *Server) seriesInLibrary(ctx context.Context, m metadata.Series) (db.Item, bool) {
 	if m.TmdbID > 0 {
-		if it, err := s.Store.Q.GetSeriesWithTmdb(ctx, nullInt(m.TmdbID)); err == nil {
+		if it, err := s.Store.Q.GetSeriesWithTmdb(ctx, store.NullInt(m.TmdbID)); err == nil {
 			return it, true
 		}
 	}
 	if m.TvdbID > 0 {
-		if it, err := s.Store.Q.GetSeriesByTvdb(ctx, nullInt(m.TvdbID)); err == nil {
+		if it, err := s.Store.Q.GetSeriesByTvdb(ctx, store.NullInt(m.TvdbID)); err == nil {
 			return it, true
 		}
 	}

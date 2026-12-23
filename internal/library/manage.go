@@ -72,7 +72,7 @@ func (s *Service) removableFolder(ctx context.Context, it db.Item) error {
 		return err
 	}
 	for _, o := range others {
-		if o.ID != it.ID && (filepath.Clean(o.Path) == p || strings.HasPrefix(filepath.Clean(o.Path), p+string(filepath.Separator))) {
+		if _, in := config.Within(p, o.Path); in && o.ID != it.ID {
 			return fmt.Errorf("%s also holds %s; not deleting it", it.Path, o.Path)
 		}
 	}
@@ -101,7 +101,7 @@ func (s *Service) Reidentify(ctx context.Context, a Actor, id int64, newID int) 
 		}
 		if err := s.tx(ctx, func(q *db.Queries) error {
 			if err := q.SetSeriesSource(ctx, db.SetSeriesSourceParams{ID: id, Provider: ref.Provider,
-				TvdbID: nullInt(m.TvdbID), TmdbID: nullInt(m.TmdbID)}); err != nil {
+				TvdbID: store.NullInt(m.TvdbID), TmdbID: store.NullInt(m.TmdbID)}); err != nil {
 				return err
 			}
 			return s.history(ctx, q, a, "series.reidentified", id, 0, 0, map[string]any{"provider": ref.Provider, "from": from, "to": newID})
@@ -110,14 +110,14 @@ func (s *Service) Reidentify(ctx context.Context, a Actor, id int64, newID int) 
 		}
 		return s.RefreshSeries(ctx, a, id)
 	}
-	if other, err := s.Store.Q.GetMovieByTmdb(ctx, nullInt(newID)); err == nil && other.ID != id {
+	if other, err := s.Store.Q.GetMovieByTmdb(ctx, store.NullInt(newID)); err == nil && other.ID != id {
 		return fmt.Errorf("movie tmdb %d: %w", newID, ErrExists)
 	}
 	if _, err := s.Movies.Movie(ctx, newID); err != nil {
 		return err
 	}
 	if err := s.tx(ctx, func(q *db.Queries) error {
-		if err := q.SetItemIDs(ctx, db.SetItemIDsParams{ID: id, TvdbID: it.TvdbID, TmdbID: nullInt(newID)}); err != nil {
+		if err := q.SetItemIDs(ctx, db.SetItemIDsParams{ID: id, TvdbID: it.TvdbID, TmdbID: store.NullInt(newID)}); err != nil {
 			return err
 		}
 		return s.history(ctx, q, a, "movie.reidentified", id, 0, 0, map[string]any{"from": from, "to": newID})

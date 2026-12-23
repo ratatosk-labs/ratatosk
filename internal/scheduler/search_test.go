@@ -397,3 +397,41 @@ func TestSearchNoIndexer(t *testing.T) {
 		t.Errorf("interactive %+v", ss)
 	}
 }
+
+// Two searches asking the same query at once share one indexer request.
+func TestFetchShared(t *testing.T) {
+	var mu sync.Mutex
+	searches := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("t") == "caps" {
+			fmt.Fprint(w, `<caps><searching><search available="yes"/><tv-search available="yes" supportedParams="q,season,ep,tvdbid"/></searching><categories><category id="5000"/></categories></caps>`)
+			return
+		}
+		mu.Lock()
+		searches++
+		mu.Unlock()
+		time.Sleep(200 * time.Millisecond)
+		fmt.Fprint(w, `<rss><channel></channel></rss>`)
+	}))
+	defer srv.Close()
+	ixc := testIndexers(srv)
+	s := &Searcher{Indexer: ixc}
+	ix := ixc.Indexers()[0]
+	q := indexer.Query{Type: "episode", TvdbID: 1, Season: 1, Episode: 2, Titles: []string{"Show"}}
+	if _, _, err := s.fetch(context.Background(), ix, q, true, false); err != nil { // one search alone
+		t.Fatal(err)
+	}
+	one := searches
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() {
+			if _, _, err := s.fetch(context.Background(), ix, q, true, false); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if searches != 2*one {
+		t.Errorf("%d indexer requests for two searches at once, want %d", searches-one, one)
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ratatosk-labs/yggdrasil/metadata"
+
 	"ratatosk/internal/store"
 	"ratatosk/internal/store/db"
 )
@@ -64,8 +65,6 @@ func (s *Service) history(ctx context.Context, q *db.Queries, a Actor, action st
 		ItemID: store.NullID(itemID), EpisodeID: store.NullID(episodeID), FileID: store.NullID(fileID), DataJson: string(body),
 	})
 }
-
-func nullInt(n int) sql.NullInt64 { return sql.NullInt64{Int64: int64(n), Valid: n != 0} }
 
 // ErrExists is returned when adding an item that is already in the library.
 var ErrExists = errors.New("already in library")
@@ -135,9 +134,9 @@ func ItemRef(it db.Item) SeriesRef {
 // existing finds the series already added from r.
 func (s *Service) existing(ctx context.Context, r SeriesRef) (db.Item, error) {
 	if r.Provider == TMDB {
-		return s.Store.Q.GetSeriesByTmdb(ctx, nullInt(r.ID))
+		return s.Store.Q.GetSeriesByTmdb(ctx, store.NullInt(r.ID))
 	}
-	it, err := s.Store.Q.GetSeriesByTvdb(ctx, nullInt(r.ID))
+	it, err := s.Store.Q.GetSeriesByTvdb(ctx, store.NullInt(r.ID))
 	if err == nil && it.Provider != TVDB {
 		return db.Item{}, sql.ErrNoRows
 	}
@@ -157,9 +156,9 @@ func (s *Service) AddSeries(ctx context.Context, a Actor, r SeriesRef, o SeriesO
 	err = s.tx(ctx, func(q *db.Queries) error {
 		meta, _ := json.Marshal(seriesMeta(m))
 		id, err = q.InsertItem(ctx, db.InsertItemParams{
-			Kind: "series", SeriesType: store.NullStr(o.Type), TvdbID: nullInt(m.TvdbID), TmdbID: nullInt(m.TmdbID),
-			ImdbID: store.NullStr(m.ImdbID), AnidbID: nullInt(m.AnidbID), Title: m.Title, SortTitle: m.SortTitle,
-			Year: nullInt(m.Year), Status: m.Status, Monitored: o.Monitored, Profile: o.Profile, Path: o.Path,
+			Kind: "series", SeriesType: store.NullStr(o.Type), TvdbID: store.NullInt(m.TvdbID), TmdbID: store.NullInt(m.TmdbID),
+			ImdbID: store.NullStr(m.ImdbID), AnidbID: store.NullInt(m.AnidbID), Title: m.Title, SortTitle: m.SortTitle,
+			Year: store.NullInt(m.Year), Status: m.Status, Monitored: o.Monitored, Profile: o.Profile, Path: o.Path,
 			AddedAt: s.now(), AddedBy: a.ID, LastRefreshedAt: store.NullStr(s.now()), MetadataJson: string(meta),
 			Provider: r.Provider, EpisodeGroup: r.Group,
 		})
@@ -216,8 +215,8 @@ func (s *Service) RefreshSeries(ctx context.Context, a Actor, id int64) error {
 func (s *Service) updateMeta(ctx context.Context, q *db.Queries, id int64, m *metadata.Series) error {
 	meta, _ := json.Marshal(seriesMeta(m))
 	return q.UpdateItemMetadata(ctx, db.UpdateItemMetadataParams{
-		ID: id, Title: m.Title, SortTitle: m.SortTitle, Year: nullInt(m.Year), Status: m.Status,
-		TvdbID: nullInt(m.TvdbID), TmdbID: nullInt(m.TmdbID), ImdbID: store.NullStr(m.ImdbID), AnidbID: nullInt(m.AnidbID),
+		ID: id, Title: m.Title, SortTitle: m.SortTitle, Year: store.NullInt(m.Year), Status: m.Status,
+		TvdbID: store.NullInt(m.TvdbID), TmdbID: store.NullInt(m.TmdbID), ImdbID: store.NullStr(m.ImdbID), AnidbID: store.NullInt(m.AnidbID),
 		MetadataJson: string(meta), LastRefreshedAt: store.NullStr(s.now()),
 	})
 }
@@ -274,7 +273,7 @@ func syncEpisodes(ctx context.Context, q *db.Queries, itemID int64, m *metadata.
 			added++
 		}
 		if err := q.UpsertEpisode(ctx, db.UpsertEpisodeParams{
-			ItemID: itemID, Season: k.s, Number: k.n, Absolute: nullInt(e.Absolute),
+			ItemID: itemID, Season: k.s, Number: k.n, Absolute: store.NullInt(e.Absolute),
 			AirDate: store.NullStr(e.AirDate), AirDateUtc: store.NullStr(e.AirDateUTC), Runtime: int64(e.Runtime),
 			Title: e.Title, Monitored: monitored[k.s],
 		}); err != nil {
@@ -301,7 +300,7 @@ type MovieOptions struct {
 
 // AddMovie fetches metadata for tmdbID and adds the movie.
 func (s *Service) AddMovie(ctx context.Context, a Actor, tmdbID int, o MovieOptions) (int64, error) {
-	if _, err := s.Store.Q.GetMovieByTmdb(ctx, nullInt(tmdbID)); err == nil {
+	if _, err := s.Store.Q.GetMovieByTmdb(ctx, store.NullInt(tmdbID)); err == nil {
 		return 0, fmt.Errorf("movie tmdb %d: %w", tmdbID, ErrExists)
 	}
 	m, err := s.Movies.Movie(ctx, tmdbID)
@@ -319,8 +318,8 @@ func (s *Service) AddMovieFrom(ctx context.Context, a Actor, m *metadata.Movie, 
 	err = s.tx(ctx, func(q *db.Queries) error {
 		meta, _ := json.Marshal(movieMeta(m))
 		id, err = q.InsertItem(ctx, db.InsertItemParams{
-			Kind: "movie", TmdbID: nullInt(m.TmdbID), ImdbID: store.NullStr(m.ImdbID), Title: m.Title,
-			SortTitle: m.SortTitle, Year: nullInt(m.Year), Status: m.Status, Monitored: o.Monitored,
+			Kind: "movie", TmdbID: store.NullInt(m.TmdbID), ImdbID: store.NullStr(m.ImdbID), Title: m.Title,
+			SortTitle: m.SortTitle, Year: store.NullInt(m.Year), Status: m.Status, Monitored: o.Monitored,
 			Profile: o.Profile, Path: o.Path, AddedAt: s.now(), AddedBy: a.ID,
 			LastRefreshedAt: store.NullStr(s.now()), MetadataJson: string(meta),
 		})
@@ -348,8 +347,8 @@ func (s *Service) RefreshMovie(ctx context.Context, a Actor, id int64) error {
 	return s.tx(ctx, func(q *db.Queries) error {
 		meta, _ := json.Marshal(movieMeta(m))
 		if err := q.UpdateItemMetadata(ctx, db.UpdateItemMetadataParams{
-			ID: id, Title: m.Title, SortTitle: m.SortTitle, Year: nullInt(m.Year), Status: m.Status,
-			TmdbID: nullInt(m.TmdbID), ImdbID: store.NullStr(m.ImdbID), MetadataJson: string(meta),
+			ID: id, Title: m.Title, SortTitle: m.SortTitle, Year: store.NullInt(m.Year), Status: m.Status,
+			TmdbID: store.NullInt(m.TmdbID), ImdbID: store.NullStr(m.ImdbID), MetadataJson: string(meta),
 			LastRefreshedAt: store.NullStr(s.now()),
 		}); err != nil {
 			return err

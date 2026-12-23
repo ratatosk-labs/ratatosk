@@ -15,11 +15,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"ratatosk/internal/scene"
 	"slices"
 	"strings"
 	"syscall"
 	"time"
+
+	"ratatosk/internal/scene"
 
 	"ratatosk/internal/cf"
 	"ratatosk/internal/config"
@@ -62,22 +63,11 @@ var link = os.Link
 // LocalPath maps a client path to ratatosk's view through paths.remap.
 func LocalPath(cfg *config.Config, p string) string {
 	for _, r := range cfg.Paths.Remap {
-		if rel, ok := Within(r.Client, p); ok {
+		if rel, ok := config.Within(r.Client, p); ok {
 			return filepath.Join(r.Local, rel)
 		}
 	}
 	return filepath.Clean(p)
-}
-
-func Within(root, p string) (string, bool) {
-	if root == "" {
-		return "", false
-	}
-	rel, err := filepath.Rel(filepath.Clean(root), filepath.Clean(p))
-	if err != nil || rel == ".." || strings.HasPrefix(rel, "../") {
-		return "", false
-	}
-	return rel, true
 }
 
 type candidate struct {
@@ -96,7 +86,7 @@ func (c *candidate) file(info grabInfo, releaseTitle string) *decide.File {
 func (im *Importer) Import(ctx context.Context, dl db.Download, dir string) (Outcome, error) {
 	var out Outcome
 	cfg := im.Config()
-	if _, ok := Within(cfg.Paths.Downloads, dir); !ok {
+	if _, ok := config.Within(cfg.Paths.Downloads, dir); !ok {
 		return out, fmt.Errorf("output path %s is outside paths.downloads (%s); check paths.remap", dir, cfg.Paths.Downloads)
 	}
 	var scenes *scene.Scenes
@@ -274,7 +264,7 @@ func videoFiles(kind, dir string) ([]*candidate, error) {
 		if rel == "." {
 			rel = d.Name()
 		}
-		if d.IsDir() || !isVideo(kind, d.Name()) || library.IsSample(rel) {
+		if d.IsDir() || !parse.IsVideo(kind, d.Name()) || library.IsSample(rel) {
 			return nil
 		}
 		fi, err := d.Info()
@@ -470,12 +460,4 @@ func emptyIssue(dir string) (msg string, fail bool) {
 		return "Found archive file, might need to be extracted", false
 	}
 	return "", false
-}
-
-// isVideo checks the extension for kind, or for either kind when kind is "".
-func isVideo(kind, name string) bool {
-	if kind == "" {
-		return parse.IsVideo("series", name) || parse.IsVideo("movie", name)
-	}
-	return parse.IsVideo(kind, name)
 }

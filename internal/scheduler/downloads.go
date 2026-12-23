@@ -238,7 +238,7 @@ func (j *Queue) handle(ctx context.Context, cfg *config.Config, client download.
 // jobFolder says dir may be deleted as a job's download: inside downloads, not
 // downloads itself, and named after the job (an empty name names nothing).
 func jobFolder(downloads, dir, title string) bool {
-	rel, ok := importer.Within(downloads, dir)
+	rel, ok := config.Within(downloads, dir)
 	return ok && rel != "." && title != "" && strings.HasPrefix(filepath.Base(dir), title)
 }
 

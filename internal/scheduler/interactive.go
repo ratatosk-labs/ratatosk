@@ -37,7 +37,11 @@ func (s *Searcher) fetch(ctx context.Context, ix indexer.Indexer, q indexer.Quer
 	if ok && !force && now.Sub(c.at) < resultsTTL {
 		return c.rels, c.at, nil
 	}
-	rels, err = s.Indexer.Search(ctx, ix, q, auto)
+	v, err, _ := s.inflight.Do(fmt.Sprint(auto, " ", key), func() (any, error) { return s.Indexer.Search(ctx, ix, q, auto) })
+	rels, _ = v.([]indexer.Release)
+	if errors.Is(err, context.Canceled) && ctx.Err() == nil { // the request was another search's, stopped by it
+		rels, err = s.Indexer.Search(ctx, ix, q, auto)
+	}
 	if err != nil {
 		return rels, at, err
 	}

@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ratatosk-labs/yggdrasil/redact"
 )
 
 // SABnzbd is a port of Sonarr's Sabnzbd client.
@@ -44,7 +46,7 @@ func (s *SABnzbd) call(ctx context.Context, mode string, q url.Values, body *byt
 	}
 	resp, err := s.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("sabnzbd: %w", redact(err))
+		return fmt.Errorf("sabnzbd: %w", redact.Err(err, s.APIKey))
 	}
 	data, err := readJSON(resp, "sabnzbd")
 	if err != nil {

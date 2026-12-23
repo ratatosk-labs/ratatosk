@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"ratatosk/internal/scene"
 	"slices"
 	"strings"
 	"time"
+
+	"ratatosk/internal/scene"
 
 	"ratatosk/internal/config"
 	"ratatosk/internal/decide"
@@ -45,11 +46,11 @@ type ManualRequest struct {
 // root are moved instead of linked.
 func source(cfg *config.Config, p string) (underRoot bool, err error) {
 	for _, r := range []string{cfg.Paths.Roots.Series, cfg.Paths.Roots.Anime, cfg.Paths.Roots.Movie} {
-		if _, ok := Within(r, p); ok && r != "" {
+		if _, ok := config.Within(r, p); ok && r != "" {
 			return true, nil
 		}
 	}
-	if _, ok := Within(cfg.Paths.Downloads, p); ok {
+	if _, ok := config.Within(cfg.Paths.Downloads, p); ok {
 		return false, nil
 	}
 	return false, fmt.Errorf("%s is not under paths.downloads or a root folder", p)
@@ -133,12 +134,12 @@ func (im *Importer) guess(lib *decide.Library, c *candidate, g grab) ManualFile 
 	var series *decide.Series
 	var movie *decide.Movie
 	for _, s := range lib.Series {
-		if _, ok := Within(s.Path, c.path); ok || s.ID == g.itemID {
+		if _, ok := config.Within(s.Path, c.path); ok || s.ID == g.itemID {
 			series = s
 		}
 	}
 	for _, m := range lib.Movies {
-		if _, ok := Within(m.Path, c.path); ok || m.ID == g.itemID {
+		if _, ok := config.Within(m.Path, c.path); ok || m.ID == g.itemID {
 			movie = m
 		}
 	}
