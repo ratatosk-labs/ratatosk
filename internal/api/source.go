@@ -5,13 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/ratatosk-labs/yggdrasil/metadata"
 	"ratatosk/internal/auth"
-	"ratatosk/internal/importer"
 	"ratatosk/internal/library"
 	"ratatosk/internal/store/db"
 )
@@ -116,18 +114,7 @@ func (s *Server) setSource(r *http.Request, u auth.User) (any, error) {
 // 2026-12-23): a stale [tmdbid-N] folder would otherwise mislead a later
 // Library import, and files would keep the old numbers.
 func (s *Server) renameAfterSource(ctx context.Context, u auth.User, id int64) error {
-	it, err := s.Store.Q.GetItem(ctx, id)
-	if err != nil {
-		return err
-	}
-	folder := filepath.Join(filepath.Dir(it.Path), importer.SeriesFolder(s.Config().Naming, importer.NameData{Title: it.Title,
-		Year: int(it.Year.Int64), TvdbID: int(it.TvdbID.Int64), TmdbID: int(it.TmdbID.Int64), ImdbID: it.ImdbID.String, Provider: it.Provider}))
-	if folder != it.Path {
-		if err := s.Lib.Move(ctx, actor(u), id, folder, it.SeriesType.String, it.Profile); err != nil {
-			return err
-		}
-	}
-	_, err = s.renameFiles(ctx, u, id, nil)
+	_, err := s.renameFiles(ctx, u, id, nil) // the folder, then the files
 	return err
 }
 

@@ -405,6 +405,11 @@ func TestLibraryActions(t *testing.T) {
 	// File: rename with preview, reassign, delete.
 	var plan []importer.Rename
 	e.ok("GET", fmt.Sprintf("/api/items/%d/rename", id), nil, &plan)
+	// reidentified as tvdb 78: the folder comes first, then the file
+	if len(plan) != 2 || plan[0].FileID != 0 || filepath.Base(plan[0].To) != "The Show (2024) [tvdbid-78]" {
+		t.Fatalf("rename plan %+v", plan)
+	}
+	plan = plan[1:]
 	if len(plan) != 1 || plan[0].To != "Season 01/The Show - S01E02 - Two [WEBDL-1080p].mkv" {
 		t.Fatalf("rename plan %+v", plan)
 	}

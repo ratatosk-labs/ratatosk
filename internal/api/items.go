@@ -600,16 +600,58 @@ func (s *Server) bulk(r *http.Request, u auth.User) (any, error) {
 	})}, nil
 }
 
-// renameFiles renames an item's files as its rename plan says (only those in
-// fileIDs, when given).
+// folderRename is the item's folder as the naming templates name it, or ""
+// when it already is.
+func (s *Server) folderRename(it db.Item) string {
+	n := s.Config().Naming
+	nd := importer.NameData{Title: it.Title, Year: int(it.Year.Int64), TvdbID: int(it.TvdbID.Int64), TmdbID: int(it.TmdbID.Int64),
+		ImdbID: it.ImdbID.String, Provider: it.Provider}
+	name := importer.SeriesFolder(n, nd)
+	if it.Kind == "movie" {
+		name = importer.MovieFolder(n, nd)
+	}
+	if name == "" || name == filepath.Base(it.Path) {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(it.Path), name)
+}
+
+// renamePlan is the item's rename plan: its folder first (file id 0, full
+// paths), when that is named otherwise, then its files (paths in the folder).
+func (s *Server) renamePlan(ctx context.Context, id int64) ([]importer.Rename, error) {
+	it, err := s.Store.Q.GetItem(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	plan := []importer.Rename{}
+	if to := s.folderRename(it); to != "" {
+		plan = append(plan, importer.Rename{From: it.Path, To: to})
+	}
+	files, err := s.Importer.RenamePlan(ctx, id)
+	return append(plan, files...), err
+}
+
+// renameFiles renames an item's folder and files as its rename plan says
+// (only those in fileIDs, when given; 0 is the folder).
 func (s *Server) renameFiles(ctx context.Context, u auth.User, id int64, fileIDs []int64) (int, error) {
-	plan, err := s.Importer.RenamePlan(ctx, id)
+	plan, err := s.renamePlan(ctx, id)
 	if err != nil {
 		return 0, err
 	}
 	n := 0
 	for _, p := range plan {
 		if fileIDs != nil && !slices.Contains(fileIDs, p.FileID) {
+			continue
+		}
+		if p.FileID == 0 {
+			it, err := s.Store.Q.GetItem(ctx, id)
+			if err != nil {
+				return n, err
+			}
+			if err := s.Lib.Move(ctx, actor(u), id, p.To, it.SeriesType.String, it.Profile); err != nil {
+				return n, err
+			}
+			n++
 			continue
 		}
 		if err := s.Lib.RenameFile(ctx, actor(u), p.FileID, p.To); err != nil {
@@ -898,11 +940,7 @@ func (s *Server) renamePreview(r *http.Request, _ auth.User) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	plan, err := s.Importer.RenamePlan(r.Context(), id)
-	if plan == nil {
-		plan = []importer.Rename{}
-	}
-	return plan, err
+	return s.renamePlan(r.Context(), id)
 }
 
 func (s *Server) rename(r *http.Request, u auth.User) (any, error) {

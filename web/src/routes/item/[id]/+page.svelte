@@ -299,7 +299,7 @@
 				{#if it.tvdbNumbering}<Badge variant="outline" title="TMDB numbers this series as TheTVDB does (checked against XEM), so XEM's scene numbering and names apply">XEM</Badge>{/if}
 				<Badge variant={it.monitored ? 'success' : 'muted'}>{it.monitored ? 'Monitored' : 'Unmonitored'}</Badge>
 				{#if renameCount && isAdmin()}
-					<button onclick={openRename} title="Their names no longer match the naming templates"><Badge variant="warning">{renameCount} file{renameCount === 1 ? '' : 's'} to rename</Badge></button>
+					<button onclick={openRename} title="The folder or file names no longer match the naming templates"><Badge variant="warning">{renameCount} to rename</Badge></button>
 				{/if}
 			</div>
 			{#if it.meta.overview}<p class="mt-3 max-w-3xl text-body text-fg-muted">{it.meta.overview}</p>{/if}
@@ -340,7 +340,7 @@
 						<DropdownMenu.Content align="end">
 							<DropdownMenu.Item onclick={() => (historyOpen = true)}>History</DropdownMenu.Item>
 							<DropdownMenu.Item onclick={() => act(() => api<ScanResult>('POST', `/items/${id}/rescan`).then((r) => (reload(), warnSkipped(r))), 'Rescanned', 'Scanning the folder…')}>Rescan disk</DropdownMenu.Item>
-							<DropdownMenu.Item onclick={openRename}>Rename files…</DropdownMenu.Item>
+							<DropdownMenu.Item onclick={openRename}>Rename…</DropdownMenu.Item>
 							{#if it.kind === 'series'}
 								<DropdownMenu.Item onclick={() => ((selecting = !selecting), (picked = []))}>{selecting ? 'Stop selecting' : 'Select episodes…'}</DropdownMenu.Item>
 								<DropdownMenu.Item onclick={openMove}>Move to library…</DropdownMenu.Item>
@@ -592,7 +592,7 @@
 
 	<Dialog.Root open={renames !== null} onOpenChange={(o) => !o && (renames = null)}>
 		<Dialog.Content class="max-w-3xl">
-			<Dialog.Header><Dialog.Title>Rename files</Dialog.Title></Dialog.Header>
+			<Dialog.Header><Dialog.Title>Rename</Dialog.Title></Dialog.Header>
 			{#if renames?.length}
 				<div class="max-h-96 space-y-3 overflow-y-auto">
 					{#each renames as r (r.fileId)}
@@ -600,6 +600,7 @@
 							<Checkbox checked={renameSel.includes(r.fileId)}
 								onCheckedChange={(c) => (renameSel = c ? [...renameSel, r.fileId] : renameSel.filter((x) => x !== r.fileId))} />
 							<div class="font-mono text-mono-s break-all">
+								{#if r.fileId === 0}<div class="font-sans text-caption text-fg-muted">Folder</div>{/if}
 								<div class="text-fg-muted line-through">{r.from}</div>
 								<div>{r.to}</div>
 							</div>
@@ -608,7 +609,7 @@
 				</div>
 				<Dialog.Footer><Button onclick={rename} disabled={!renameSel.length}>Rename {renameSel.length}</Button></Dialog.Footer>
 			{:else}
-				<p class="text-fg-muted">All files already match the naming templates.</p>
+				<p class="text-fg-muted">The folder and all files already match the naming templates.</p>
 			{/if}
 		</Dialog.Content>
 	</Dialog.Root>
