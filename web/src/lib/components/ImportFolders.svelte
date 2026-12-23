@@ -13,7 +13,7 @@
 	import { Spinner } from '@pocket-id/ui/spinner';
 	import { api, act, focusInput, libraries, type Kind, type Provider } from '$lib/api';
 	import { isAdmin, session } from '$lib/session.svelte';
-	import { paletteClass, pollActivity } from '$lib/ui.svelte';
+	import { paletteClass, pollActivity, activity } from '$lib/ui.svelte';
 	import { invalidateItems } from '$lib/items.svelte';
 	import MediaSearch from '$lib/components/MediaSearch.svelte';
 	import KeyHints from '$lib/components/KeyHints.svelte';
@@ -52,6 +52,7 @@
 
 	async function load() {
 		const us = await api<Unknown[]>('GET', '/library/unknown');
+		activity.unknown = us.length; // the sidebar's dot follows at once
 		rows = us
 			.filter((u) => u.kind)
 			.map((u) => {
@@ -110,8 +111,7 @@
 	const setAll = (on: boolean) => known.filter(ready).forEach((r) => (r.on = on));
 </script>
 
-<h1 class="text-display-s font-semibold tracking-tight">Library import</h1>
-<p class="mt-1 max-w-2xl text-fg-muted">
+<p class="mt-6 max-w-2xl text-fg-muted">
 	Folders in the root folders that are not in the library yet. Those whose name carries a TVDB or TMDB id, such as
 	<span class="font-mono text-mono-s">[tvdbid-81189]</span>, are identified and can be imported together. Identify the others first.
 	Imported items get their library's default profile, only the episodes on disk are monitored, and nothing is searched.

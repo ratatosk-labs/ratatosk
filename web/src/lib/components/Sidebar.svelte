@@ -65,7 +65,7 @@
 								title="{activity.groupsBehind} series follow{activity.groupsBehind === 1 ? 's' : ''} an episode order that lacks aired episodes"></span>
 						{:else if p.href === '/import' && activity.unknown}
 							<span class="ml-auto size-1.5 rounded-full bg-warning-solid"
-								title="{activity.unknown} unknown in the root folders"></span>
+								title="{activity.unknown} to import from the root folders"></span>
 						{/if}
 						{#if p.href === '/queue' && activity.queue.count}
 							{@const q = activity.queue}

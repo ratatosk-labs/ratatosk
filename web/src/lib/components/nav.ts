@@ -5,7 +5,6 @@ import IconAnime from '~icons/solar/star-shine-linear';
 import IconMovies from '~icons/solar/clapperboard-play-linear';
 import IconQueue from '~icons/solar/download-square-linear';
 import IconImport from '~icons/solar/inbox-in-linear';
-import IconLibraryImport from '~icons/solar/folder-with-files-linear';
 import IconHistory from '~icons/solar/history-linear';
 import IconBlocklist from '~icons/solar/forbidden-circle-linear';
 import IconStatus from '~icons/solar/pulse-2-linear';
@@ -25,14 +24,13 @@ export const sections: { title: string; heading?: boolean; pages: Page[] }[] = [
 			{ href: '/series', label: 'Series', icon: IconSeries, sub: true },
 			{ href: '/anime', label: 'Anime', icon: IconAnime, sub: true },
 			{ href: '/movies', label: 'Movies', icon: IconMovies, sub: true },
-			{ href: '/library-import', label: 'Library import', icon: IconLibraryImport }
+			{ href: '/import', label: 'Import', icon: IconImport }
 		]
 	},
 	{
 		title: 'Downloads',
 		pages: [
 			{ href: '/queue', label: 'Queue', icon: IconQueue },
-			{ href: '/import', label: 'Manual import', icon: IconImport },
 			{ href: '/history', label: 'History', icon: IconHistory },
 			{ href: '/blocklist', label: 'Blocklist', icon: IconBlocklist }
 		]
