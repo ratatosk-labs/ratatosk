@@ -67,7 +67,8 @@ func (im *Importer) snapshot(ctx context.Context) (*decide.Library, error) {
 }
 
 // ManualCandidates lists the video files under path with their guessed
-// item, episodes and quality (Sonarr ManualImportService).
+// item, episodes and quality (Sonarr ManualImportService). Files the library
+// already has are left out: in an item's folder only the unmatched ones show.
 func (im *Importer) ManualCandidates(ctx context.Context, path string, dl *db.Download) ([]ManualFile, error) {
 	cfg := im.Config()
 	p := filepath.Clean(path)
@@ -88,11 +89,38 @@ func (im *Importer) ManualCandidates(ctx context.Context, path string, dl *db.Do
 		json.Unmarshal([]byte(dl.TargetJson), &target)
 		g = grab{itemID: dl.ItemID.Int64, release: releaseOf(*dl), episodes: target.EpisodeIDs, lone: len(cands) == 1}
 	}
+	known, err := im.knownFiles(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var out []ManualFile
 	for _, c := range cands {
-		out = append(out, im.guess(lib, c, g))
+		if !known[filepath.Clean(c.path)] {
+			out = append(out, im.guess(lib, c, g))
+		}
 	}
 	return out, nil
+}
+
+// knownFiles is every file in the library, by absolute path.
+func (im *Importer) knownFiles(ctx context.Context) (map[string]bool, error) {
+	items, err := im.Store.Q.ListAllItems(ctx)
+	if err != nil {
+		return nil, err
+	}
+	files, err := im.Store.Q.ListAllFiles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dirs := map[int64]string{}
+	for _, it := range items {
+		dirs[it.ID] = it.Path
+	}
+	known := map[string]bool{}
+	for _, f := range files {
+		known[filepath.Join(dirs[f.ItemID], f.RelPath)] = true
+	}
+	return known, nil
 }
 
 // guess maps a file for the manual import page. The series is the grab's

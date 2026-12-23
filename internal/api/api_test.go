@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"ratatosk/internal/scene"
@@ -1042,6 +1043,13 @@ func TestLibraryImport(t *testing.T) {
 	e.ok("GET", "/api/queue", nil, &q)
 	if len(q) != 0 {
 		t.Errorf("import searched: queue %v", q)
+	}
+	// manual import of the imported folder offers only what the library lacks
+	os.WriteFile(filepath.Join(show, "Season 01", "The.Show.S09E99.mkv"), make([]byte, 10), 0o644)
+	var mi struct{ Files []importer.ManualFile }
+	e.ok("GET", "/api/manualimport?path="+url.QueryEscape(show), nil, &mi)
+	if len(mi.Files) != 1 || filepath.Base(mi.Files[0].Path) != "The.Show.S09E99.mkv" {
+		t.Errorf("manual import of an imported folder: %+v", mi.Files)
 	}
 
 	// A folder whose series is already in the library fails alone; the task says so.
