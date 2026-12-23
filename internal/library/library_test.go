@@ -650,6 +650,41 @@ func TestChangeSource(t *testing.T) {
 	}
 }
 
+// Season switches follow the episodes' monitoring after a source change: they
+// are kept by number, while episodes move by air date to other seasons.
+func TestChangeSourceSeasons(t *testing.T) {
+	ctx := context.Background()
+	s, series, _ := newService(t)
+	tm := fakeTMDB{}
+	s.TMDB = tm
+	series[1] = &metadata.Series{TvdbID: 1, Title: "The Show", SortTitle: "show", Seasons: []int{1, 2}, Episodes: []metadata.Episode{
+		{Season: 1, Number: 1, Title: "Old", AirDate: "2020-01-01"},
+		{Season: 2, Number: 1, Title: "New", AirDate: "2021-01-01"},
+	}}
+	tm[10] = &metadata.Series{TmdbID: 10, TvdbID: 1, Title: "The Show", SortTitle: "show", Seasons: []int{1, 2}, Episodes: []metadata.Episode{
+		{Season: 1, Number: 1, Title: "New", AirDate: "2021-01-01"},
+		{Season: 2, Number: 1, Title: "Old", AirDate: "2020-01-01"},
+	}}
+	id, err := s.AddSeries(ctx, admin, SeriesRef{Provider: TVDB, ID: 1}, SeriesOptions{Type: "standard", Profile: "hd", Path: "/tv/The Show", Monitored: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eps, _ := s.Store.Q.ListEpisodes(ctx, id)
+	s.Store.Q.SetSeasonMonitored(ctx, db.SetSeasonMonitoredParams{ItemID: id, Number: 1, Monitored: false})
+	s.SetEpisodeMonitored(ctx, admin, id, eps[0].ID, false)
+	if _, err := s.ChangeSource(ctx, admin, id, SeriesRef{Provider: TMDB, ID: 10}, false); err != nil {
+		t.Fatal(err)
+	}
+	seasons, _ := s.Store.Q.ListSeasons(ctx, id)
+	var got []string
+	for _, se := range seasons {
+		got = append(got, fmt.Sprintf("%d=%v", se.Number, se.Monitored))
+	}
+	if want := []string{"1=true", "2=false"}; !slices.Equal(got, want) {
+		t.Errorf("seasons %q, want %q", got, want)
+	}
+}
+
 type fakeTMDB map[int]*metadata.Series
 
 func (f fakeTMDB) Series(_ context.Context, id int, group string) (*metadata.Series, error) {

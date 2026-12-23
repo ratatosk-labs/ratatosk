@@ -78,3 +78,7 @@ UPDATE episodes SET monitored = (file_id IS NOT NULL) WHERE item_id = ?;
 UPDATE seasons SET monitored = EXISTS (
     SELECT 1 FROM episodes e WHERE e.item_id = seasons.item_id AND e.season = seasons.number AND e.file_id IS NOT NULL
 ) WHERE seasons.item_id = sqlc.arg(item_id);
+
+-- name: MonitorSeasonsWithMonitored :exec
+-- A season is monitored when any of its episodes is (after a source change).
+UPDATE seasons SET monitored = EXISTS (SELECT 1 FROM episodes e WHERE e.item_id = seasons.item_id AND e.season = seasons.number AND e.monitored) WHERE seasons.item_id = sqlc.arg(item_id);

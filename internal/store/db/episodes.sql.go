@@ -247,6 +247,16 @@ func (q *Queries) MonitorSeasonsWithFiles(ctx context.Context, itemID int64) err
 	return err
 }
 
+const monitorSeasonsWithMonitored = `-- name: MonitorSeasonsWithMonitored :exec
+UPDATE seasons SET monitored = EXISTS (SELECT 1 FROM episodes e WHERE e.item_id = seasons.item_id AND e.season = seasons.number AND e.monitored) WHERE seasons.item_id = ?1
+`
+
+// A season is monitored when any of its episodes is (after a source change).
+func (q *Queries) MonitorSeasonsWithMonitored(ctx context.Context, itemID int64) error {
+	_, err := q.db.ExecContext(ctx, monitorSeasonsWithMonitored, itemID)
+	return err
+}
+
 const setEpisodeFile = `-- name: SetEpisodeFile :exec
 UPDATE episodes SET file_id = ? WHERE id = ?
 `

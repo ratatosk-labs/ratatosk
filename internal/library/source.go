@@ -144,6 +144,11 @@ func (s *Service) ChangeSource(ctx context.Context, a Actor, id int64, to Series
 				return err
 			}
 		}
+		// season switches are kept by number, episodes' monitoring follows air dates:
+		// a season is monitored when one of its episodes now is
+		if err := q.MonitorSeasonsWithMonitored(ctx, id); err != nil {
+			return err
+		}
 		return s.history(ctx, q, a, "series.source", id, 0, 0, map[string]any{"from": from, "to": to,
 			"kept": plan.Kept, "moved": plan.Moved, "left": plan.Left})
 	})
