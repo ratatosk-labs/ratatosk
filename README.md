@@ -1,10 +1,15 @@
-# ratatosk
+<p align="center">
+  <img src="docs/logo.svg" alt="ratatosk logo" width="96">
+</p>
+<h1 align="center">ratatosk</h1>
+<p align="center">
+  <img src="https://img.shields.io/badge/status-early%20development-c4552d" alt="status: early development">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-1b1f1d" alt="license: GPL-3.0"></a>
+</p>
 
 Your media, made small: a self-hosted manager for movies, series and anime from usenet. It finds NZB
 releases on your Newznab indexers, scores them with TRaSH Guides, sends them to SABnzbd or NZBGet and
 imports the results.
-
-**Status:** early development.
 
 ## Usage
 
