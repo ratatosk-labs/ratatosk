@@ -788,6 +788,10 @@ func (s *Server) ServeBackground(w http.ResponseWriter, r *http.Request) {
 	n, _ := f.Read(head)
 	w.Header().Set("Content-Type", http.DetectContentType(head[:n]))
 	fi, _ := f.Stat()
+	if fi != nil && r.URL.Query().Get("v") == fi.ModTime().UTC().Format(http.TimeFormat) {
+		// the UI's URL names this upload, and a new one gets a new URL: cache it for good
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	}
 	http.ServeContent(w, r, "", fi.ModTime(), f)
 }
 

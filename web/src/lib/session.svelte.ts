@@ -4,7 +4,8 @@ import { loadSearches } from './searches.svelte';
 
 export const session = $state<{ user: User | null; background: string; hideBackground: boolean }>({
 	user: null,
-	background: '',
+	// the last known background, so a fresh page lays out with it at once (loadBackground checks it)
+	background: stored('backgroundURL')?.startsWith('/ui/background?v=') ? stored('backgroundURL')! : '',
 	hideBackground: stored('background') === 'off'
 });
 
@@ -40,6 +41,9 @@ export async function startSession() {
 export async function loadBackground() {
 	const res = await fetch('/ui/background', { method: 'HEAD', cache: 'no-store' });
 	session.background = res.ok ? '/ui/background?v=' + encodeURIComponent(res.headers.get('last-modified') ?? Date.now()) : '';
+	try {
+		localStorage.setItem('backgroundURL', session.background);
+	} catch {}
 }
 
 /** The libraries that are on (have a root folder): the others are hidden and cannot be added to. */

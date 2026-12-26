@@ -730,8 +730,16 @@ func TestConfigStatusBackground(t *testing.T) {
 	}
 	rec = httptest.NewRecorder()
 	e.h.ServeHTTP(rec, httptest.NewRequest("GET", "/ui/background", nil))
-	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" {
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("Cache-Control") != "no-cache" {
 		t.Errorf("serve: %d %v", rec.Code, rec.Header())
+	}
+	// the UI's versioned URL is cached for good; a stale version is not
+	for v, want := range map[string]string{rec.Header().Get("Last-Modified"): "public, max-age=31536000, immutable", "old": "no-cache"} {
+		rec = httptest.NewRecorder()
+		e.h.ServeHTTP(rec, httptest.NewRequest("GET", "/ui/background?v="+url.QueryEscape(v), nil))
+		if got := rec.Header().Get("Cache-Control"); got != want {
+			t.Errorf("v=%s: Cache-Control %q, want %q", v, got, want)
+		}
 	}
 	req = httptest.NewRequest("PUT", "/api/ui/background", strings.NewReader("<svg onload=alert(1)>"))
 	req.Header.Set("X-Requested-With", "ratatosk")
