@@ -1,4 +1,6 @@
-import { libraries, type User } from './api';
+import { api, libraries, type User } from './api';
+import { pollActivity } from './ui.svelte';
+import { loadSearches } from './searches.svelte';
 
 export const session = $state<{ user: User | null; background: string; hideBackground: boolean }>({
 	user: null,
@@ -26,6 +28,13 @@ export function toggleBackground() {
 }
 
 export const isAdmin = () => session.user?.role === 'admin';
+
+/** Loads who is signed in and starts what the app keeps current while it is open. */
+export async function startSession() {
+	session.user = await api<User>('GET', '/me');
+	pollActivity();
+	if (isAdmin()) loadSearches();
+}
 
 /** Sets background to the uploaded image's URL ('' when none), versioned so a new upload shows at once. */
 export async function loadBackground() {

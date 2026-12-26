@@ -6,9 +6,8 @@
 	import { Button } from '@pocket-id/ui/button';
 	import * as Dialog from '@pocket-id/ui/dialog';
 	import { Dialog as DialogPrimitive } from 'bits-ui';
-	import { api, type User } from '$lib/api';
-	import { session, loadBackground, isAdmin, backdrop } from '$lib/session.svelte';
-	import { loadSearches } from '$lib/searches.svelte';
+	import { api } from '$lib/api';
+	import { session, loadBackground, isAdmin, backdrop, startSession } from '$lib/session.svelte';
 	import { ui, pollActivity, activity, watchTask, type Task } from '$lib/ui.svelte';
 	import { toast } from 'svelte-sonner';
 	import IconWarning from '~icons/solar/danger-triangle-linear';
@@ -37,13 +36,13 @@
 	});
 	// a phone browser pauses timers in the background: catch up on return
 	const visible = () => document.visibilityState === 'visible' && session.user && pollActivity();
+	// a fresh page load fades the app in; signing in crossfades from the login page instead
+	let fadeIn = $state(false);
 	$effect(() => {
-		if (!login && !session.user)
-			api<User>('GET', '/me').then((u) => {
-				session.user = u;
-				pollActivity();
-				if (isAdmin()) loadSearches();
-			});
+		if (!login && !session.user) {
+			fadeIn = true;
+			startSession();
+		}
 	});
 </script>
 
@@ -56,7 +55,7 @@
 	{@render children()}
 {:else if session.user}
 	<!-- the page itself scrolls (not main), so keyboard scrolling and scroll restoration work -->
-	<div class="flex min-h-dvh gap-2 p-2 {backdrop() ? '' : 'bg-canvas'}">
+	<div class="flex min-h-dvh gap-2 p-2 {backdrop() ? '' : 'bg-canvas'} {fadeIn ? 'transition-opacity duration-(--dur-slow) starting:opacity-0' : ''}">
 		<aside
 			class="sticky top-2 hidden h-[calc(100dvh-1rem)] w-60 shrink-0 self-start rounded-xl border border-border p-2 lg:block {backdrop()
 				? 'bg-sidebar/70 backdrop-blur-xl'
