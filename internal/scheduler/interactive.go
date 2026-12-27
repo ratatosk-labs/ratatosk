@@ -184,7 +184,7 @@ func (s *Searcher) runInteractive(ctx context.Context, ss *Session, force bool) 
 	ss.mu.Lock()
 	ss.eng = eng
 	ss.mu.Unlock()
-	return s.collect(ctx, eng, searches, force, false, ss.collector)
+	return s.collect(ctx, eng, searches, force, false, true, ss.collector)
 }
 
 // pruneLocked forgets searches that finished more than resultsTTL ago.

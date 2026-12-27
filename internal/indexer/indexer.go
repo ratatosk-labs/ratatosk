@@ -19,6 +19,7 @@ import (
 
 	"github.com/ratatosk-labs/yggdrasil/redact"
 
+	"ratatosk/internal/config"
 	"ratatosk/internal/metrics"
 )
 
@@ -47,12 +48,20 @@ type Indexer struct {
 	Limits   Limits
 	// Libraries it is used for (series, anime, movie); none: all of them.
 	Libraries []string
+	// Mode: the searches it is used for (config.Indexer*); empty: both.
+	Mode string
 }
 
 // Serves reports whether the indexer is used for the library.
 func (ix Indexer) Serves(library string) bool {
 	return len(ix.Libraries) == 0 || slices.Contains(ix.Libraries, library)
 }
+
+// Automatic reports whether the indexer is used for RSS and automatic searches.
+func (ix Indexer) Automatic() bool { return ix.Mode != config.IndexerInteractive }
+
+// Interactive reports whether the indexer is used for interactive searches.
+func (ix Indexer) Interactive() bool { return ix.Mode != config.IndexerAutomatic }
 
 // rssCategories are the categories of the libraries ix serves, in the order
 // series, anime, movie. Anime adds the TV categories: it is often posted there.

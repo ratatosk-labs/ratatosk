@@ -148,7 +148,7 @@ func Configured(cfg *config.Config) []Indexer {
 	out := make([]Indexer, 0, len(cfg.Indexers.List))
 	for _, ix := range cfg.Indexers.List {
 		out = append(out, Indexer{Name: ix.Name, Title: ix.Title, URL: ix.URL, Priority: ix.Priority, NoKey: ix.NoKey,
-			KeyEnv: config.IndexerEnv(ix.Name), Limits: Limits(ix.Limits), Libraries: ix.Libraries})
+			KeyEnv: config.IndexerEnv(ix.Name), Limits: Limits(ix.Limits), Libraries: ix.Libraries, Mode: ix.Mode})
 	}
 	return out
 }

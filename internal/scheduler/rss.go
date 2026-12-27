@@ -62,8 +62,13 @@ func (j *RSS) SceneMappings(ctx context.Context) *scene.Scenes {
 // indexer that is limited, paused or set up wrongly is left out; the run
 // fails only when no indexer could be read.
 func (j *RSS) Run(ctx context.Context) error {
-	ixs := j.Indexer.Indexers()
-	if len(ixs) == 0 { // the library is managed without downloading
+	var ixs []indexer.Indexer
+	for _, ix := range j.Indexer.Indexers() {
+		if ix.Automatic() {
+			ixs = append(ixs, ix)
+		}
+	}
+	if len(ixs) == 0 { // the library is managed without downloading, or only searched by hand
 		return nil
 	}
 	var releases []indexer.Release

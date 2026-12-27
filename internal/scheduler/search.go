@@ -156,7 +156,7 @@ var errNoIndexer = errors.New("no indexer could be searched")
 // leaves the queries RSS needs.
 func (s *Searcher) dispatch(ctx context.Context, eng *decide.Engine, searches []search, auto bool) ([]*decide.Decision, error) {
 	c := newCollector()
-	if err := s.collect(ctx, eng, searches, false, auto, c); err != nil {
+	if err := s.collect(ctx, eng, searches, false, auto, false, c); err != nil {
 		return nil, err
 	}
 	if c.searched == 0 && len(c.skipped) > 0 {
@@ -208,11 +208,17 @@ func (c *collector) decisions() []*decide.Decision {
 	return c.decisionsLocked()
 }
 
-// collect runs the searches on every indexer and adds the decisions to c as
-// each answer arrives. Answers younger than resultsTTL come from the cache
-// unless force is set.
-func (s *Searcher) collect(ctx context.Context, eng *decide.Engine, searches []search, force, auto bool, c *collector) error {
-	ixs := s.Indexer.Indexers()
+// collect runs the searches on every indexer used for them (interactive:
+// those for interactive searches, else those for automatic ones) and adds the
+// decisions to c as each answer arrives. Answers younger than resultsTTL come
+// from the cache unless force is set.
+func (s *Searcher) collect(ctx context.Context, eng *decide.Engine, searches []search, force, auto, interactive bool, c *collector) error {
+	var ixs []indexer.Indexer
+	for _, ix := range s.Indexer.Indexers() {
+		if interactive && ix.Interactive() || !interactive && ix.Automatic() {
+			ixs = append(ixs, ix)
+		}
+	}
 	c.mu.Lock()
 	for _, sr := range searches {
 		for _, ix := range ixs {

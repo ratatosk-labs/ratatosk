@@ -24,6 +24,7 @@ indexers:
       url: https://anime.example.org/api
       noKey: true
       libraries: [anime]                     # this indexer only for the anime library
+      mode: interactive                      # only for interactive searches: no RSS, no automatic searches
 
 clients:
   - name: sab

@@ -81,7 +81,17 @@ type Indexer struct {
 	Limits   Limits `yaml:"limits"`
 	// the libraries it is used for (series, anime, movie); none: all of them
 	Libraries []string `yaml:"libraries,omitempty"`
+	// the searches it is used for: both (default), automatic (RSS and
+	// automatic searches) or interactive (interactive searches only)
+	Mode string `yaml:"mode"`
 }
+
+// Indexer modes: the searches an indexer is used for.
+const (
+	IndexerBoth        = "both"
+	IndexerAutomatic   = "automatic"
+	IndexerInteractive = "interactive"
+)
 
 // Limits on one indexer, counted over a rolling window.
 type Limits struct {
@@ -358,6 +368,7 @@ func Parse(data []byte, getenv func(string) string) (*Config, error) {
 		ix := &c.Indexers.List[i]
 		ix.Priority = cmp.Or(ix.Priority, 25)
 		ix.Title = cmp.Or(ix.Title, ix.Name)
+		ix.Mode = cmp.Or(ix.Mode, IndexerBoth)
 		ix.Limits.Window = cmp.Or(ix.Limits.Window, 24*time.Hour)
 		ix.Limits.Spacing = cmp.Or(ix.Limits.Spacing, 2*time.Second)
 	}

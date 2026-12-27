@@ -91,3 +91,69 @@ func sortStrings(s []string) []string {
 	}
 	return s
 }
+
+// An indexer's mode decides which searches ask it: automatic searches the
+// automatic ones (both, automatic), interactive searches the interactive ones.
+func TestSearchIndexerMode(t *testing.T) {
+	ctx := context.Background()
+	s, _, queries, _ := searchSetup(t, "The.Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-NTb")
+	srvURL := strings.TrimSuffix(s.Indexer.Indexers()[0].URL, "/1/api")
+	asked := func() string {
+		seen := map[string]bool{}
+		var out []string
+		for _, q := range *queries {
+			if p := q[:2]; !seen[p] {
+				seen[p] = true
+				out = append(out, p)
+			}
+		}
+		*queries, s.cache = nil, nil
+		return strings.Join(sortStrings(out), ",")
+	}
+	for _, c := range []struct{ mode, auto, inter string }{
+		{"", "/1,/2", "/1,/2"},
+		{"both", "/1,/2", "/1,/2"},
+		{"automatic", "/1,/2", "/1"},
+		{"interactive", "/1", "/1,/2"},
+	} {
+		limitedIndexers(s.Indexer, srvURL)
+		ixs := s.Indexer.Indexers()
+		ixs[1].Mode = c.mode
+		s.Indexer.List = func() []indexer.Indexer { return ixs }
+		interactive(t, s, true)
+		if got := asked(); got != c.inter {
+			t.Errorf("%q: interactive search asked %s, want %s", c.mode, got, c.inter)
+		}
+		if _, err := s.Automatic(ctx, Target{ItemID: 1, EpisodeID: 1}, library.Actor{ID: "admin"}); err != nil {
+			t.Fatal(err)
+		}
+		if got := asked(); got != c.auto {
+			t.Errorf("%q: automatic search asked %s, want %s", c.mode, got, c.auto)
+		}
+		if _, err := s.Store.DB.ExecContext(ctx, "DELETE FROM downloads"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// RSS reads only the indexers for automatic searches.
+func TestRSSIndexerMode(t *testing.T) {
+	ctx := context.Background()
+	for _, c := range []struct {
+		mode  string
+		grabs int
+	}{{"both", 1}, {"automatic", 1}, {"interactive", 0}} {
+		t.Run(c.mode, func(t *testing.T) {
+			job, st := rssSetup(t)
+			ix := job.Indexer.Indexers()[0]
+			ix.Mode = c.mode
+			job.Indexer.List = func() []indexer.Indexer { return []indexer.Indexer{ix} }
+			if err := job.Run(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if grabs, _ := st.Q.ListDownloadsSince(ctx, ""); len(grabs) != c.grabs {
+				t.Errorf("%d grabs, want %d", len(grabs), c.grabs)
+			}
+		})
+	}
+}
