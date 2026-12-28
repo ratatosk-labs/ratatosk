@@ -40,7 +40,7 @@ in
 buildGoModule {
   pname = "ratatosk";
   inherit version src;
-  vendorHash = "sha256-aF8jmYsH//eVyHfxx/lkYvXl94+/kLhIPY5NDZ7+Zs4=";
+  vendorHash = "sha256-Mse57JEvwqcjDFgaBdJdJJTUm8UsCIcWcelHdm8gPSM=";
   overrideModAttrs = old: {
     env = (old.env or { }) // {
       GOWORK = "off";

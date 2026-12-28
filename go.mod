@@ -10,7 +10,7 @@ require (
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/hashicorp/golang-lru/v2 v2.0.7
 	github.com/pressly/goose/v3 v3.30.2
-	github.com/ratatosk-labs/yggdrasil v0.0.0-20261223230919-824857264c0a
+	github.com/ratatosk-labs/yggdrasil v0.0.0-20261228125437-2d1be5ce50e4
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
