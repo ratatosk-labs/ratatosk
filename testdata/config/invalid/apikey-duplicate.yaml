@@ -35,5 +35,5 @@ defaults:
   animeProfile: anime
   movieProfile: movies
 apiKeys:
-  - { name: silo, scope: requests }
-  - { name: silo }
+  - { name: app, scope: requests }
+  - { name: app }

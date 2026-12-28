@@ -179,7 +179,7 @@
 		</Table.Root>
 	{:else}
 		<p class="max-w-xl text-fg-muted">
-			None yet. ratatosk sends what Sonarr and Radarr webhooks send, so a media server's Sonarr or Radarr webhook (Silo's autoscan) takes them as they are.
+			None yet. ratatosk sends what Sonarr and Radarr webhooks send, so a media server's Sonarr or Radarr webhook takes them as they are.
 		</p>
 	{/if}
 {/if}
@@ -194,12 +194,12 @@
 			<form id="webhook" class="flex flex-col gap-4" onsubmit={(e) => (e.preventDefault(), save())}>
 				<div class="grid gap-1.5">
 					<Label for="wh-name">Name</Label>
-					<Input id="wh-name" bind:value={editing.name} placeholder="Silo" autocomplete="off" />
+					<Input id="wh-name" bind:value={editing.name} placeholder="Media server" autocomplete="off" />
 				</div>
 				<div class="grid gap-1.5">
 					<Label for="wh-url">URL</Label>
 					<Input id="wh-url" type="url" bind:value={editing.url} autocomplete="off"
-						placeholder={editing.id ? 'Set: type to replace' : 'https://silo.example.com/api/v2/autoscan/webhooks/…'} />
+						placeholder={editing.id ? 'Set: type to replace' : 'https://media.example.com/webhooks/…'} />
 					<p class="text-caption text-fg-muted">Stored encrypted and never shown again: it often holds a token.</p>
 				</div>
 				<fieldset class="grid gap-2">

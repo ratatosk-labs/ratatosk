@@ -71,7 +71,7 @@ const (
 	ScopeRequests = "requests"
 )
 
-// APIKey is a declared key for another service (Silo's plugin): its secret
+// APIKey is a declared key for another service (a request app or a media server): its secret
 // comes from RATATOSK_API_KEY_<NAME>, else it is made on the Integrations page.
 type APIKey struct {
 	Name  string `yaml:"name"`  // [a-z0-9_]+: the actor api:<name> in history

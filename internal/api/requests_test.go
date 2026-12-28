@@ -19,15 +19,15 @@ func TestRequestAccess(t *testing.T) {
 		t.Errorf("admin on a machine route: %d", code)
 	}
 	for _, r := range [][2]string{{"GET", "/api/items"}, {"GET", "/api/me"}, {"POST", "/api/items"}} {
-		if code := e.do("silo", r[0], r[1], map[string]any{}, nil); code != 403 {
-			t.Errorf("silo %s %s: %d", r[0], r[1], code)
+		if code := e.do("app", r[0], r[1], map[string]any{}, nil); code != 403 {
+			t.Errorf("app %s %s: %d", r[0], r[1], code)
 		}
 	}
 	var opts struct {
 		Downloads bool
 		Libraries []requestLibrary
 	}
-	if code := e.do("silo", "GET", "/api/requests/options", nil, &opts); code != 200 {
+	if code := e.do("app", "GET", "/api/requests/options", nil, &opts); code != 200 {
 		t.Fatalf("options: %d", code)
 	}
 	if len(opts.Libraries) != 3 || opts.Libraries[0].Library != "series" || opts.Libraries[0].DefaultProfile != "hd" ||
@@ -39,14 +39,14 @@ func TestRequestAccess(t *testing.T) {
 func (e *env) request(body map[string]any) (requestResult, int) {
 	e.t.Helper()
 	var res requestResult
-	code := e.do("silo", "POST", "/api/requests", body, &res)
+	code := e.do("app", "POST", "/api/requests", body, &res)
 	return res, code
 }
 
 func (e *env) requestState(id int64, seasons any) requestState {
 	e.t.Helper()
 	var st requestState
-	if code := e.do("silo", "POST", "/api/requests/status", map[string]any{"itemId": id, "seasons": seasons}, &st); code != 200 {
+	if code := e.do("app", "POST", "/api/requests/status", map[string]any{"itemId": id, "seasons": seasons}, &st); code != 200 {
 		e.t.Fatalf("status: %d", code)
 	}
 	return st
@@ -66,7 +66,7 @@ func TestRequestMovie(t *testing.T) {
 	if !it.Monitored || it.Profile != "movies" {
 		t.Errorf("item %+v", it)
 	}
-	if hs := e.history("movie.added"); len(hs) != 1 || hs[0].Actor != "api:silo" {
+	if hs := e.history("movie.added"); len(hs) != 1 || hs[0].Actor != "api:app" {
 		t.Errorf("history %+v", hs)
 	}
 	if st := e.requestState(res.ItemID, nil); st.Status != "queued" || st.NotOut != "" {
@@ -225,11 +225,11 @@ func TestMapSeasons(t *testing.T) {
 type fakeKeys struct{ source string }
 
 func (f *fakeKeys) APIKeys(context.Context) ([]auth.KeyInfo, error) {
-	return []auth.KeyInfo{{Name: "silo", Scope: "requests", Source: f.source}}, nil
+	return []auth.KeyInfo{{Name: "app", Scope: "requests", Source: f.source}}, nil
 }
 func (f *fakeKeys) CreateAPIKey(_ context.Context, name string) (string, error) {
 	switch {
-	case name != "silo":
+	case name != "app":
 		return "", auth.ErrKeyUnknown
 	case f.source == "env":
 		return "", auth.ErrKeyEnv
@@ -255,12 +255,12 @@ func TestAPIKeyRoutes(t *testing.T) {
 		role := map[string]auth.Role{"admin": auth.Admin, "viewer": auth.Viewer}[r.Header.Get("X-Test-User")]
 		mux.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), auth.User{Sub: "ada", Name: "Ada", Role: role})))
 	})
-	if code := e.do("viewer", "POST", "/api/apikeys/silo", nil, nil); code != 403 {
+	if code := e.do("viewer", "POST", "/api/apikeys/app", nil, nil); code != 403 {
 		t.Errorf("viewer creates: %d", code)
 	}
 	var got map[string]string
-	e.ok("POST", "/api/apikeys/silo", nil, &got)
-	if got["key"] != "rtk_new" || len(e.history("apikey.created")) != 1 || !strings.Contains(string(e.history("apikey.created")[0].Data), `"silo"`) {
+	e.ok("POST", "/api/apikeys/app", nil, &got)
+	if got["key"] != "rtk_new" || len(e.history("apikey.created")) != 1 || !strings.Contains(string(e.history("apikey.created")[0].Data), `"app"`) {
 		t.Errorf("create %v", got)
 	}
 	var list []auth.KeyInfo
@@ -271,12 +271,12 @@ func TestAPIKeyRoutes(t *testing.T) {
 	if code := e.do("admin", "POST", "/api/apikeys/other", nil, nil); code != 404 {
 		t.Errorf("an undeclared key: %d", code)
 	}
-	e.ok("DELETE", "/api/apikeys/silo", nil, nil)
+	e.ok("DELETE", "/api/apikeys/app", nil, nil)
 	if keys.source != "" || len(e.history("apikey.removed")) != 1 {
 		t.Error("remove")
 	}
 	keys.source = "env"
-	if code := e.do("admin", "POST", "/api/apikeys/silo", nil, nil); code != 409 {
+	if code := e.do("admin", "POST", "/api/apikeys/app", nil, nil); code != 409 {
 		t.Errorf("create with the env key: %d", code)
 	}
 }
@@ -293,7 +293,7 @@ func TestAPIKeyScopes(t *testing.T) {
 	if code := e.do("reader", "POST", "/api/requests", map[string]any{"kind": "movie", "tmdbId": 603}, nil); code != 403 {
 		t.Errorf("read key adds a request: %d", code)
 	}
-	if code := e.do("silo", "GET", "/api/changes", nil, nil); code != 200 {
+	if code := e.do("app", "GET", "/api/changes", nil, nil); code != 200 {
 		t.Errorf("requests key, changes: %d", code)
 	}
 	if code := e.do("reader", "GET", "/api/items", nil, nil); code != 403 {

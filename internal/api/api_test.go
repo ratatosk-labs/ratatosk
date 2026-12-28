@@ -228,8 +228,8 @@ func newEnv(t *testing.T) *env {
 			r = r.WithContext(auth.WithUser(r.Context(), auth.User{Sub: "ada", Name: "Ada", Role: auth.Admin}))
 		case "viewer":
 			r = r.WithContext(auth.WithUser(r.Context(), auth.User{Sub: "vic", Name: "Vic", Role: auth.Viewer}))
-		case "silo":
-			r = r.WithContext(auth.WithUser(r.Context(), auth.User{Sub: "api:silo", Name: "silo", Role: auth.Machine, Scope: config.ScopeRequests}))
+		case "app":
+			r = r.WithContext(auth.WithUser(r.Context(), auth.User{Sub: "api:app", Name: "app", Role: auth.Machine, Scope: config.ScopeRequests}))
 		case "reader":
 			r = r.WithContext(auth.WithUser(r.Context(), auth.User{Sub: "api:scan", Name: "scan", Role: auth.Machine, Scope: config.ScopeRead}))
 		}

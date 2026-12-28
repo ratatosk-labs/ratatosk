@@ -19,7 +19,7 @@ func (e *env) changes(after string) changesPageBody {
 	if after != "" {
 		path += "?after=" + after
 	}
-	if code := e.do("silo", "GET", path, nil, &out); code != 200 {
+	if code := e.do("app", "GET", path, nil, &out); code != 200 {
 		e.t.Fatalf("changes: %d", code)
 	}
 	return out
@@ -85,7 +85,7 @@ func TestChanges(t *testing.T) {
 		t.Errorf("ahead %+v", ahead)
 	}
 	var e400 map[string]any
-	if code := e.do("silo", "GET", "/api/changes?after=x", nil, &e400); code != 400 {
+	if code := e.do("app", "GET", "/api/changes?after=x", nil, &e400); code != 400 {
 		t.Errorf("bad marker: %d", code)
 	}
 }

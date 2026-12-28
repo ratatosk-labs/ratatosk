@@ -1,6 +1,6 @@
 // Package webhooks sends file changes to other services as Sonarr and Radarr
 // webhooks (their JSON, the fields media servers read), so a media server's
-// Sonarr/Radarr webhook endpoint (Silo's autoscan) takes them as they are.
+// Sonarr/Radarr webhook endpoint takes them as they are.
 // Deliveries follow the history: each webhook keeps the last row it handled.
 package webhooks
 

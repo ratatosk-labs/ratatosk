@@ -55,7 +55,7 @@ type Server struct {
 	Ctx context.Context
 
 	tasks tasks
-	// requestMu runs Silo's requests one at a time, so a retry cannot add a title twice
+	// requestMu runs the request app's requests one at a time, so a retry cannot add a title twice
 	requestMu sync.Mutex
 	conns     conns
 	// unknown counts what the Manual import page lists as unknown in the roots,

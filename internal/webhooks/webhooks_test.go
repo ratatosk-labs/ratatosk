@@ -119,13 +119,13 @@ func dig(m map[string]any, keys ...string) any {
 	return v
 }
 
-// The events carry what Silo's Sonarr/Radarr webhook parser reads.
+// The events carry what a Sonarr/Radarr webhook receiver reads.
 func TestEvents(t *testing.T) {
 	e := newEnv(t)
 	rcv := newReceiver(t)
 	show, movie := e.item("series", "/media/tv/Show"), e.item("movie", "/media/movies/Film (1999)")
 	e.row("file.recorded", show, map[string]any{"path": "early.mkv"}) // before the webhook: never sent
-	if _, err := e.m.Create(e.ctx, ada, Input{Name: "silo", URL: rcv.URL + "/api/v2/autoscan/webhooks/secret", Events: Triggers}); err != nil {
+	if _, err := e.m.Create(e.ctx, ada, Input{Name: "app", URL: rcv.URL + "/webhooks/secret", Events: Triggers}); err != nil {
 		t.Fatal(err)
 	}
 	e.row("download.imported", show, map[string]any{"path": "Season 01/S01E01.mkv"})

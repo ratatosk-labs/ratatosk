@@ -32,7 +32,7 @@ func who(t *testing.T, a *Auth, key string) string {
 
 func keyConfig(mode string, env map[string]string) *config.Config {
 	return &config.Config{Auth: config.Auth{Mode: mode},
-		APIKeys: []config.APIKey{{Name: "silo", Scope: config.ScopeRequests}, {Name: "scan", Scope: config.ScopeRead}},
+		APIKeys: []config.APIKey{{Name: "app", Scope: config.ScopeRequests}, {Name: "scan", Scope: config.ScopeRead}},
 		Secrets: config.Secrets{APIKeys: env}}
 }
 
@@ -64,38 +64,38 @@ func TestAPIKeysMadeInUI(t *testing.T) {
 	st := memStore{AdminSecret: "x"}
 	c := keyConfig(config.AuthLocal, nil)
 	a := newKeyAuth(t, st, c)
-	if source(t, a, "silo") != "" || who(t, a, "rtk_anything") != "" {
+	if source(t, a, "app") != "" || who(t, a, "rtk_anything") != "" {
 		t.Fatal("a key works before one was made")
 	}
-	silo, err := a.CreateAPIKey(ctx, "silo")
-	if err != nil || !strings.HasPrefix(silo, "rtk_") {
-		t.Fatalf("create: %q %v", silo, err)
+	app, err := a.CreateAPIKey(ctx, "app")
+	if err != nil || !strings.HasPrefix(app, "rtk_") {
+		t.Fatalf("create: %q %v", app, err)
 	}
-	if st[apiKeyPrefix+"silo"] != keyHash(silo) {
-		t.Fatalf("stored %q: the hash only", st[apiKeyPrefix+"silo"])
+	if st[apiKeyPrefix+"app"] != keyHash(app) {
+		t.Fatalf("stored %q: the hash only", st[apiKeyPrefix+"app"])
 	}
 	scan, _ := a.CreateAPIKey(ctx, "scan")
-	if got := who(t, a, silo); got != "api:silo/machine/requests" {
-		t.Fatalf("silo key: %q", got)
+	if got := who(t, a, app); got != "api:app/machine/requests" {
+		t.Fatalf("app key: %q", got)
 	}
 	if got := who(t, a, scan); got != "api:scan/machine/read" {
 		t.Fatalf("scan key: %q", got)
 	}
-	if who(t, a, silo+"x") != "" || who(t, a, "") != "" {
+	if who(t, a, app+"x") != "" || who(t, a, "") != "" {
 		t.Error("a wrong or missing key signs in")
 	}
-	if b := newKeyAuth(t, st, c); who(t, b, silo) == "" || source(t, b, "silo") != "ui" {
+	if b := newKeyAuth(t, st, c); who(t, b, app) == "" || source(t, b, "app") != "ui" {
 		t.Error("the key does not survive a restart")
 	}
 	if _, err := a.CreateAPIKey(ctx, "other"); err != ErrKeyUnknown {
 		t.Errorf("an undeclared key: %v", err)
 	}
 
-	again, _ := a.CreateAPIKey(ctx, "silo")
-	if who(t, a, silo) != "" || who(t, a, again) == "" || who(t, a, scan) == "" {
+	again, _ := a.CreateAPIKey(ctx, "app")
+	if who(t, a, app) != "" || who(t, a, again) == "" || who(t, a, scan) == "" {
 		t.Error("recreating one key keeps its old secret, refuses the new one or ends another key")
 	}
-	if err := a.RemoveAPIKey(ctx, "silo"); err != nil || who(t, a, again) != "" || st[apiKeyPrefix+"silo"] != "" || who(t, a, scan) == "" {
+	if err := a.RemoveAPIKey(ctx, "app"); err != nil || who(t, a, again) != "" || st[apiKeyPrefix+"app"] != "" || who(t, a, scan) == "" {
 		t.Errorf("remove: %v", err)
 	}
 
@@ -108,17 +108,17 @@ func TestAPIKeysMadeInUI(t *testing.T) {
 
 func TestAPIKeyFromEnv(t *testing.T) {
 	st := memStore{}
-	a := newKeyAuth(t, st, keyConfig(config.AuthNone, map[string]string{"silo": "from-the-env"}))
-	if source(t, a, "silo") != "env" || source(t, a, "scan") != "" {
-		t.Errorf("sources %q %q", source(t, a, "silo"), source(t, a, "scan"))
+	a := newKeyAuth(t, st, keyConfig(config.AuthNone, map[string]string{"app": "from-the-env"}))
+	if source(t, a, "app") != "env" || source(t, a, "scan") != "" {
+		t.Errorf("sources %q %q", source(t, a, "app"), source(t, a, "scan"))
 	}
-	if _, err := a.CreateAPIKey(context.Background(), "silo"); err != ErrKeyEnv {
+	if _, err := a.CreateAPIKey(context.Background(), "app"); err != ErrKeyEnv {
 		t.Errorf("create with the env key: %v", err)
 	}
-	if err := a.RemoveAPIKey(context.Background(), "silo"); err != ErrKeyEnv {
+	if err := a.RemoveAPIKey(context.Background(), "app"); err != ErrKeyEnv {
 		t.Errorf("remove with the env key: %v", err)
 	}
-	if who(t, a, "from-the-env") != "api:silo/machine/requests" {
+	if who(t, a, "from-the-env") != "api:app/machine/requests" {
 		t.Error("env key refused")
 	}
 	// auth.mode none makes everyone admin, but a wrong key is nobody.

@@ -21,7 +21,7 @@ import (
 	"ratatosk/internal/store/db"
 )
 
-// The Silo plugin's API, reached with an API key only.
+// The request plugin's API, reached with an API key only.
 
 // APIKeys are the declared API keys (auth.Auth).
 type APIKeys interface {
@@ -56,7 +56,7 @@ func (s *Server) requestOptions(_ *http.Request, _ auth.User) (any, error) {
 
 type requestSeason struct {
 	Number       int    `json:"number"`
-	FirstAirDate string `json:"firstAirDate,omitempty"` // YYYY-MM-DD, in Silo's (TMDB's) numbering
+	FirstAirDate string `json:"firstAirDate,omitempty"` // YYYY-MM-DD, in TMDB's numbering, as the request app sends it
 	EpisodeCount int    `json:"episodeCount,omitempty"`
 }
 
@@ -66,7 +66,7 @@ type requestBody struct {
 	TvdbID  int             `json:"tvdbId,omitempty"`
 	Library string          `json:"library,omitempty"` // auto (or empty), series, anime or movie
 	Profile string          `json:"profile,omitempty"` // empty: the library's default
-	Anime   bool            `json:"anime,omitempty"`   // Silo says it is anime (for auto)
+	Anime   bool            `json:"anime,omitempty"`   // the request app says it is anime (for auto)
 	Seasons []requestSeason `json:"seasons,omitempty"` // empty: the whole series
 	Search  bool            `json:"search"`
 }
@@ -80,7 +80,7 @@ type requestResult struct {
 }
 
 // requestLib is the library a request goes to: its own, else auto (movies to
-// movie, series to anime when Silo says anime, else series).
+// movie, series to anime when the request app says anime, else series).
 func requestLib(req requestBody) (string, error) {
 	lib := req.Library
 	if lib == "" || lib == "auto" {
@@ -128,7 +128,7 @@ func (s *Server) request(r *http.Request, u auth.User) (any, error) {
 	if req.Kind == "movie" && len(req.Seasons) > 0 {
 		return nil, bad("a movie has no seasons")
 	}
-	s.requestMu.Lock() // Silo retries: two calls must not add the title twice
+	s.requestMu.Lock() // request apps retry: two calls must not add the title twice
 	defer s.requestMu.Unlock()
 
 	res := requestResult{Library: lib}
@@ -237,7 +237,7 @@ func (s *Server) monitorRequest(ctx context.Context, u auth.User, it db.Item, wa
 	return ids, nil
 }
 
-// ownOrder: the series numbers its seasons as TMDB does, which is how Silo
+// ownOrder: the series numbers its seasons as TMDB does, which is how the request app
 // numbers them.
 func ownOrder(it db.Item) bool { return it.Provider == library.TMDB && it.EpisodeGroup == "" }
 
@@ -372,7 +372,7 @@ type requestState struct {
 	Progress *requestProgress `json:"progress,omitempty"`
 }
 
-// requestStatus reports how far a request is: Silo keeps the item id and
+// requestStatus reports how far a request is: the request app keeps the item id and
 // sends the request's seasons again.
 func (s *Server) requestStatus(r *http.Request, _ auth.User) (any, error) {
 	var req struct {
