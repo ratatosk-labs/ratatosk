@@ -147,6 +147,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	admin("GET /api/search/interactive", s.interactiveList)
 	admin("GET /api/search/interactive/{id}", s.interactiveGet)
 	admin("DELETE /api/search/interactive/{id}", s.interactiveStop)
+	admin("POST /api/search/interactive/{id}/ask", s.interactiveAsk)
 	admin("POST /api/search/grab", s.grab)
 	admin("DELETE /api/queue/{id}", s.removeDownload)
 	admin("POST /api/queue/{id}/retry", s.retryImport)

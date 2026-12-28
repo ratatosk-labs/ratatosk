@@ -82,7 +82,8 @@ type Indexer struct {
 	// the libraries it is used for (series, anime, movie); none: all of them
 	Libraries []string `yaml:"libraries,omitempty"`
 	// the searches it is used for: both (default), automatic (RSS and
-	// automatic searches) or interactive (interactive searches only)
+	// automatic searches), interactive (interactive searches only) or onDemand
+	// (in interactive searches only when the admin asks for it)
 	Mode string `yaml:"mode"`
 }
 
@@ -91,6 +92,7 @@ const (
 	IndexerBoth        = "both"
 	IndexerAutomatic   = "automatic"
 	IndexerInteractive = "interactive"
+	IndexerOnDemand    = "onDemand"
 )
 
 // Limits on one indexer, counted over a rolling window.

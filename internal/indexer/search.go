@@ -277,3 +277,36 @@ func (c *Client) Search(ctx context.Context, ix Indexer, q Query, auto bool) ([]
 	}
 	return out, nil
 }
+
+// Cost is how many queries a search of q on ix takes: min when its first
+// tier finds releases on one page each, max when every tier runs. Unknown
+// caps: 0, 0.
+func (c *Client) Cost(ctx context.Context, ix Indexer, q Query) (min, max int) {
+	e, err := c.capabilities(ctx, ix)
+	if err != nil {
+		return 0, 0
+	}
+	for i, tier := range requests(e, q) {
+		n := 0
+		for _, r := range tier {
+			if len(r.cats) > 0 {
+				n++
+			}
+		}
+		if i == 0 || min == 0 {
+			min = n
+		}
+		max += n
+	}
+	return min, max
+}
+
+// QueriesLeft is how many queries ix may still make in its window, or -1
+// without a query limit.
+func (c *Client) QueriesLeft(ctx context.Context, ix Indexer) int {
+	if ix.Limits.Queries == 0 {
+		return -1
+	}
+	n, _ := c.count(ctx, ix, queryKinds)
+	return max(ix.Limits.Queries-n, 0)
+}

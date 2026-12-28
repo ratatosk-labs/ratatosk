@@ -475,8 +475,9 @@ type sessionView struct {
 	Skipped  []string         `json:"skipped,omitempty"` // indexers left out: limited, paused or not set up
 	Error    string           `json:"error,omitempty"`
 	CachedAt *time.Time       `json:"cachedAt,omitempty"`
-	Count    int              `json:"count"` // results, the same release from several indexers once (those the filters keep, when asked for)
-	Packs    int              `json:"packs"` // season packs among them
+	OnDemand []onDemandView   `json:"onDemand,omitempty"` // indexers asked only when the admin asks
+	Count    int              `json:"count"`              // results, the same release from several indexers once (those the filters keep, when asked for)
+	Packs    int              `json:"packs"`              // season packs among them
 	Results  []decisionView   `json:"results,omitempty"`
 }
 
@@ -485,6 +486,9 @@ func newSessionView(ss *scheduler.Session, p *page) sessionView {
 	ds, from := merged(st.Results)
 	v := sessionView{ID: st.ID, Target: st.Target, Label: st.Label, Started: st.Started, Running: st.Running, Phase: st.Phase, Failed: st.Failed,
 		Pending: append([]string{}, st.Pending...), Errors: st.Errors, Skipped: st.Skipped, Error: st.Error, CachedAt: st.CachedAt, Count: len(ds)}
+	for _, o := range st.OnDemand {
+		v.OnDemand = append(v.OnDemand, onDemandView{o.Name, o.Title, o.Min, o.Max, o.Left, o.Asked})
+	}
 	for _, d := range ds {
 		if isPack(d) {
 			v.Packs++
@@ -831,4 +835,34 @@ func (s *Server) removeBackground(r *http.Request, u auth.User) (any, error) {
 
 func (s *Server) uiHistory(ctx context.Context, u auth.User, action string, data any) error {
 	return s.Lib.Record(ctx, actor(u), action, data)
+}
+
+type onDemandView struct {
+	Name  string `json:"name"`
+	Title string `json:"title"`
+	Min   int    `json:"min"`  // queries asking takes when the first requests find releases
+	Max   int    `json:"max"`  // and when every tier runs
+	Left  int    `json:"left"` // queries left in its window; -1: no limit
+	Asked bool   `json:"asked"`
+}
+
+// interactiveAsk searches one of an interactive search's on-demand indexers.
+func (s *Server) interactiveAsk(r *http.Request, u auth.User) (any, error) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return nil, err
+	}
+	var req struct {
+		Indexer string `json:"indexer"`
+	}
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	switch err := s.Search.Ask(id, u.Sub, req.Indexer); {
+	case errors.Is(err, scheduler.ErrNoSession):
+		return nil, &Error{http.StatusNotFound, "search not found"}
+	case err != nil:
+		return nil, bad(err.Error())
+	}
+	return newSessionView(s.Search.Session(id, u.Sub), nil), nil
 }

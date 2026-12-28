@@ -115,6 +115,7 @@ func TestSearchIndexerMode(t *testing.T) {
 		{"both", "/1,/2", "/1,/2"},
 		{"automatic", "/1,/2", "/1"},
 		{"interactive", "/1", "/1,/2"},
+		{"onDemand", "/1", "/1"},
 	} {
 		limitedIndexers(s.Indexer, srvURL)
 		ixs := s.Indexer.Indexers()
@@ -142,7 +143,7 @@ func TestRSSIndexerMode(t *testing.T) {
 	for _, c := range []struct {
 		mode  string
 		grabs int
-	}{{"both", 1}, {"automatic", 1}, {"interactive", 0}} {
+	}{{"both", 1}, {"automatic", 1}, {"interactive", 0}, {"onDemand", 0}} {
 		t.Run(c.mode, func(t *testing.T) {
 			job, st := rssSetup(t)
 			ix := job.Indexer.Indexers()[0]
@@ -155,5 +156,54 @@ func TestRSSIndexerMode(t *testing.T) {
 				t.Errorf("%d grabs, want %d", len(grabs), c.grabs)
 			}
 		})
+	}
+}
+
+// An onDemand indexer is listed with its cost and asked only by Ask, whose
+// releases join the search's results.
+func TestAskOnDemand(t *testing.T) {
+	s, db, queries, _ := searchSetup(t, "The.Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-NTb")
+	s.Indexer.Requests = db
+	srvURL := strings.TrimSuffix(s.Indexer.Indexers()[0].URL, "/1/api")
+	limitedIndexers(s.Indexer, srvURL)
+	ixs := s.Indexer.Indexers()
+	ixs[1].Mode, ixs[1].Limits.Queries = "onDemand", 5
+	s.Indexer.List = func() []indexer.Indexer { return ixs }
+
+	st := interactive(t, s, true)
+	if len(st.OnDemand) != 1 || st.OnDemand[0].Name != "some" || st.OnDemand[0].Asked || st.OnDemand[0].Min < 1 || st.OnDemand[0].Left != 5 {
+		t.Fatalf("on demand: %+v", st.OnDemand)
+	}
+	for _, q := range *queries {
+		if strings.HasPrefix(q, "/2") {
+			t.Fatalf("asked the onDemand indexer at start: %v", *queries)
+		}
+	}
+	before := len(st.Results)
+	*queries = nil
+	if err := s.Ask(st.ID, "ada", "nope"); err == nil {
+		t.Error("asked an indexer that is not on demand")
+	}
+	if err := s.Ask(st.ID, "ada", "some"); err != nil {
+		t.Fatal(err)
+	}
+	ss := s.Session(st.ID, "ada")
+	deadline := time.Now().Add(10 * time.Second)
+	for ss.State().Running {
+		if time.Now().After(deadline) {
+			t.Fatal("ask did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	st = ss.State()
+	asked := len(*queries)
+	if asked == 0 || !strings.HasPrefix((*queries)[0], "/2") || !st.OnDemand[0].Asked || st.OnDemand[0].Left != 5-asked {
+		t.Errorf("after ask: queries %v, %+v", *queries, st.OnDemand)
+	}
+	if len(st.Results) <= before {
+		t.Errorf("results %d, before %d", len(st.Results), before)
+	}
+	if err := s.Ask(st.ID, "ada", "some"); err != nil || len(*queries) != asked {
+		t.Errorf("asking again spent queries: %v %v", err, *queries)
 	}
 }

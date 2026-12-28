@@ -8,7 +8,7 @@
 	import { Label } from '@pocket-id/ui/label';
 	import { Input } from '@pocket-id/ui/input';
 	import { api, act, ago, size, type Release } from '$lib/api';
-	import { searches, interactive, dismiss, update, light, progress, type Search } from '$lib/searches.svelte';
+	import { searches, interactive, dismiss, update, light, progress, ask, type OnDemand, type Search } from '$lib/searches.svelte';
 	import IconDownload from '~icons/solar/download-minimalistic-linear';
 	import IconDanger from '~icons/solar/danger-triangle-linear';
 	import IconUp from '~icons/solar/alt-arrow-up-linear';
@@ -42,12 +42,14 @@
 	// The open search: its first `limit` rows, sorted on the server, polled while it runs.
 	// Closing the dialog only minimizes it to the dock.
 	let current = $state<Search | null>(null);
+	let polls = $state(0); // bumped to poll again after asking an onDemand indexer
 	$effect(() => {
 		const id = searches.open;
 		if (id === null) return void (tip = null); // keep the content while the dialog animates out
 		untrack(() => {
 			if (current?.id !== id) [current, limit, packsOnly, typed, query] = [null, step, false, '', ''];
 		});
+		void polls;
 		const path = `/search/interactive/${id}?sort=${sort}&desc=${desc}&limit=${limit}${packsOnly ? '&packs=true' : ''}${hideRejected ? '&rejected=false' : ''}${query ? '&q=' + encodeURIComponent(query) : ''}`;
 		let timer: ReturnType<typeof setTimeout>;
 		let live = true;
@@ -94,6 +96,15 @@
 		return { onmouseenter: show, onfocus: show, onmouseleave: hide, onblur: hide };
 	}
 
+	// What asking an onDemand indexer costs, from the search plan.
+	const queries = (n: number) => n + (n === 1 ? ' query' : ' queries');
+	const cost = (o: OnDemand) => (o.max === 0 ? '' : o.min === o.max ? queries(o.min) : `${o.min}–${queries(o.max)}`);
+	const costNote = (o: OnDemand) =>
+		[cost(o) && 'about ' + cost(o), o.left >= 0 && `${o.left} left`].filter(Boolean).join(', ');
+	async function askIndexer(o: OnDemand) {
+		if (current && (await act(() => ask(current!.id, o.name)))) polls++;
+	}
+
 	async function grab(r: Release) {
 		if (await act(() => api('POST', '/search/grab', { key: r.key }), 'Grabbed ' + r.release.title, 'Grabbing…'))
 			searches.grabbed = [...searches.grabbed, r.key];
@@ -131,6 +142,16 @@
 						{#if current?.errors?.length}<span class="text-danger-fg">· {current.errors.join('; ')}</span>{/if}
 						{#if current?.skipped?.length}<span class="text-warning-fg">· left out: {current.skipped.join('; ')}</span>{/if}
 					</Dialog.Description>
+					{#if current?.onDemand?.some((o) => !o.asked)}
+						<div class="mt-2 flex flex-wrap items-center gap-2">
+							{#each current.onDemand.filter((o) => !o.asked) as o (o.name)}
+								<Button size="sm" variant="outline" disabled={o.left === 0 || current.phase === 'preparing'}
+									title={o.left === 0 ? `${o.title} has no queries left` : `Search ${o.title} too: it is asked only when you ask`}
+									onclick={() => askIndexer(o)}><IconSearch /> Ask {o.title}
+									{#if costNote(o)}<span class="text-fg-muted">· {costNote(o)}</span>{/if}</Button>
+							{/each}
+						</div>
+					{/if}
 				</div>
 				{#if current && !current.running}
 					<Button size="sm" variant="ghost" onclick={() => interactive(current!.target, true)}><IconRefresh /> Search again</Button>

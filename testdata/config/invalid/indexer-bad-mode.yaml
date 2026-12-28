@@ -1,5 +1,5 @@
 # an indexer with an unknown mode
-# want: indexers.list[0].mode: must be both, automatic or interactive, got "rss"
+# want: indexers.list[0].mode: must be both, automatic, interactive or onDemand, got "rss"
 server:
   publicURL: https://ratatosk.example.com
 auth:

@@ -66,10 +66,24 @@ type Session struct {
 
 	*collector
 	eng      *decide.Engine
+	searches []search
+	onDemand []OnDemand
+	runs     int // the search and the asks still running
 	err      error
 	finished time.Time
+	ctx      context.Context // until the search is stopped, replaced or forgotten
 	cancel   context.CancelFunc
-	done     chan struct{}
+	done     chan struct{} // closed when the search (not an ask) finished
+	ixs      *indexer.Client
+}
+
+// OnDemand is an indexer an interactive search asks only when the admin
+// does (mode onDemand), with what asking costs.
+type OnDemand struct {
+	Name, Title string
+	Min, Max    int // queries it takes: min when the first requests find releases, max when every tier runs
+	Left        int // queries left in its window; -1: no limit
+	Asked       bool
 }
 
 // SessionState is a snapshot of a session, results ranked best first.
@@ -85,6 +99,7 @@ type SessionState struct {
 	Errors   []string   // indexers that failed
 	Skipped  []string   // indexers left out: limited, paused or not set up
 	CachedAt *time.Time // oldest cached answer shown
+	OnDemand []OnDemand // indexers asked only when the admin asks
 	Error    string
 	Results  []*decide.Decision
 }
@@ -98,9 +113,20 @@ func (ss *Session) Done() <-chan struct{} { return ss.done }
 
 func (ss *Session) State() SessionState {
 	ss.mu.Lock()
+	od := slices.Clone(ss.onDemand)
+	ss.mu.Unlock()
+	for i, o := range od {
+		od[i].Left = -1
+		for _, ix := range ss.ixs.Indexers() {
+			if ix.Name == o.Name {
+				od[i].Left = ss.ixs.QueriesLeft(context.Background(), ix)
+			}
+		}
+	}
+	ss.mu.Lock()
 	defer ss.mu.Unlock()
 	st := SessionState{ID: ss.ID, Target: ss.Target, Label: ss.Label, Started: ss.Started, Running: ss.finished.IsZero(),
-		Pending: slices.Sorted(maps.Keys(ss.pending))}
+		Pending: slices.Sorted(maps.Keys(ss.pending)), OnDemand: od}
 	if !ss.cachedAt.IsZero() {
 		at := ss.cachedAt
 		st.CachedAt = &at
@@ -154,22 +180,31 @@ func (s *Searcher) StartInteractive(t Target, user, label string, force bool) *S
 	if base == nil {
 		base = context.Background()
 	}
-	ctx, cancel := context.WithTimeout(base, 15*time.Minute)
+	ctx, cancel := context.WithCancel(base)
 	ss := &Session{ID: s.nextID, Target: t, Label: label, User: user, Started: s.now(), collector: newCollector(),
-		cancel: cancel, done: make(chan struct{})}
+		ctx: ctx, cancel: cancel, done: make(chan struct{}), runs: 1, ixs: s.Indexer}
 	if s.sessions == nil {
 		s.sessions = map[int64]*Session{}
 	}
 	s.sessions[ss.ID] = ss
 	go func() {
 		defer close(ss.done)
-		defer cancel()
-		err := Safely(func() error { return s.runInteractive(ctx, ss, force) })
+		rctx, rcancel := context.WithTimeout(ctx, 15*time.Minute)
+		defer rcancel()
+		err := Safely(func() error { return s.runInteractive(rctx, ss, force) })
 		ss.mu.Lock()
 		defer ss.mu.Unlock()
-		ss.err, ss.finished = err, s.now()
+		ss.err = err
+		ss.endRunLocked(s.now())
 	}()
 	return ss
+}
+
+// endRunLocked notes that the search or an ask finished; ss.mu is held.
+func (ss *Session) endRunLocked(now time.Time) {
+	if ss.runs--; ss.runs == 0 {
+		ss.finished = now
+	}
 }
 
 func (s *Searcher) runInteractive(ctx context.Context, ss *Session, force bool) error {
@@ -181,10 +216,71 @@ func (s *Searcher) runInteractive(ctx context.Context, ss *Session, force bool) 
 	if err != nil {
 		return err
 	}
+	var od []OnDemand
+	for _, ix := range s.Indexer.Indexers() {
+		if !ix.OnDemand() {
+			continue
+		}
+		o, serves := OnDemand{Name: ix.Name, Title: ix.Title}, false
+		for _, sr := range searches {
+			if ix.Serves(sr.q.Library()) {
+				mn, mx := s.Indexer.Cost(ctx, ix, sr.q)
+				o.Min, o.Max, serves = o.Min+mn, o.Max+mx, true
+			}
+		}
+		if serves {
+			od = append(od, o)
+		}
+	}
 	ss.mu.Lock()
-	ss.eng = eng
+	ss.eng, ss.searches, ss.onDemand = eng, searches, od
 	ss.mu.Unlock()
-	return s.collect(ctx, eng, searches, force, false, true, ss.collector)
+	return s.collect(ctx, eng, searches, force, false, indexer.Indexer.Interactive, ss.collector)
+}
+
+// ErrNoSession: the interactive search is gone (stopped, or expired).
+var ErrNoSession = errors.New("search not found")
+
+// Ask searches one of an interactive search's on-demand indexers, adding its
+// releases to the results. Asking again does nothing: the indexer's queries
+// are spent once.
+func (s *Searcher) Ask(id int64, user, name string) error {
+	ss := s.Session(id, user)
+	if ss == nil {
+		return ErrNoSession
+	}
+	ss.mu.Lock()
+	i := slices.IndexFunc(ss.onDemand, func(o OnDemand) bool { return o.Name == name })
+	switch {
+	case ss.eng == nil:
+		ss.mu.Unlock()
+		return errors.New("the search is still preparing")
+	case i < 0:
+		ss.mu.Unlock()
+		return fmt.Errorf("%s is not an on-demand indexer for this search", name)
+	case ss.onDemand[i].Asked:
+		ss.mu.Unlock()
+		return nil
+	}
+	ss.onDemand[i].Asked = true
+	ss.runs++
+	ss.finished = time.Time{}
+	eng, searches, ctx := ss.eng, ss.searches, ss.ctx
+	ss.mu.Unlock()
+	go func() {
+		rctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+		defer cancel()
+		err := Safely(func() error {
+			return s.collect(rctx, eng, searches, false, false, func(ix indexer.Indexer) bool { return ix.Name == name }, ss.collector)
+		})
+		ss.mu.Lock()
+		defer ss.mu.Unlock()
+		if err != nil {
+			ss.errs = append(ss.errs, err)
+		}
+		ss.endRunLocked(s.now())
+	}()
+	return nil
 }
 
 // pruneLocked forgets searches that finished more than resultsTTL ago.
@@ -193,7 +289,11 @@ func (s *Searcher) pruneLocked() {
 	maps.DeleteFunc(s.sessions, func(_ int64, ss *Session) bool {
 		ss.mu.Lock()
 		defer ss.mu.Unlock()
-		return !ss.finished.IsZero() && now.Sub(ss.finished) >= resultsTTL
+		if !ss.finished.IsZero() && now.Sub(ss.finished) >= resultsTTL {
+			ss.cancel()
+			return true
+		}
+		return false
 	})
 }
 

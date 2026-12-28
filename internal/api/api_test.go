@@ -1490,3 +1490,38 @@ func TestNewFolder(t *testing.T) {
 		t.Errorf("%q %v", p, err)
 	}
 }
+
+// An onDemand indexer is left out of an interactive search until the admin
+// asks it (POST …/ask); its releases then join the results.
+func TestInteractiveAskOnDemand(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.Indexers.List[0].Mode = config.IndexerOnDemand
+	id := e.addSeries()
+	var d itemDetail
+	e.ok("GET", fmt.Sprintf("/api/items/%d", id), nil, &d)
+	var sv sessionView
+	e.ok("POST", "/api/search/interactive", map[string]any{"itemId": id, "episodeId": d.Seasons[0].Episodes[0].ID}, &sv)
+	path := fmt.Sprintf("/api/search/interactive/%d", sv.ID)
+	wait := func() {
+		for start := time.Now(); sv.Running && time.Since(start) < 10*time.Second; time.Sleep(20 * time.Millisecond) {
+			e.ok("GET", path, nil, &sv)
+		}
+		e.ok("GET", path, nil, &sv)
+	}
+	wait()
+	if sv.Running || sv.Count != 0 || len(sv.OnDemand) != 1 || sv.OnDemand[0].Asked || sv.OnDemand[0].Min < 1 {
+		t.Fatalf("before asking: %+v", sv)
+	}
+	name := sv.OnDemand[0].Name
+	if code := e.do("admin", "POST", path+"/ask", map[string]any{"indexer": "nope"}, nil); code != http.StatusBadRequest {
+		t.Errorf("unknown indexer: %d", code)
+	}
+	if code := e.do("admin", "POST", "/api/search/interactive/999/ask", map[string]any{"indexer": name}, nil); code != http.StatusNotFound {
+		t.Errorf("unknown search: %d", code)
+	}
+	e.ok("POST", path+"/ask", map[string]any{"indexer": name}, &sv)
+	wait()
+	if sv.Running || sv.Count != 4 || !sv.OnDemand[0].Asked {
+		t.Fatalf("after asking: %+v", sv)
+	}
+}

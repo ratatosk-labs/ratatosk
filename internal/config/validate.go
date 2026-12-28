@@ -97,8 +97,8 @@ func (c *Config) validate() []error {
 		if ix.Priority < 1 || ix.Priority > 50 {
 			add(p+".priority", "must be 1–50, got %d", ix.Priority)
 		}
-		if m := ix.Mode; m != IndexerBoth && m != IndexerAutomatic && m != IndexerInteractive {
-			add(p+".mode", "must be both, automatic or interactive, got %q", m)
+		if m := ix.Mode; !slices.Contains([]string{IndexerBoth, IndexerAutomatic, IndexerInteractive, IndexerOnDemand}, m) {
+			add(p+".mode", "must be both, automatic, interactive or onDemand, got %q", m)
 		}
 		if ix.Limits.Queries < 0 || ix.Limits.Grabs < 0 {
 			add(p+".limits", "queries and grabs must not be negative")

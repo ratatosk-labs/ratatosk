@@ -14,10 +14,21 @@ export type Search = {
 	skipped?: string[]; // indexers left out: limited, paused or not set up
 	error?: string;
 	cachedAt?: string;
+	onDemand?: OnDemand[]; // indexers asked only when the admin asks
 	count: number; // results (season packs only, when asked for); results holds the first page
 	packs: number; // season packs among them
 	results?: Release[];
 };
+
+/** An onDemand indexer of a search: what asking it costs (min: the first requests find releases; max: every tier runs). */
+export type OnDemand = { name: string; title: string; min: number; max: number; left: number; asked: boolean }; // left: queries left in its window, -1 no limit
+
+/** Asks one of a search's onDemand indexers; its releases join the results. */
+export async function ask(id: number, indexer: string) {
+	const s = await api<Search>('POST', `/search/interactive/${id}/ask`, { indexer });
+	update(s);
+	loadSearches();
+}
 
 export const searches = $state<{ list: Search[]; open: number | null; grabbed: string[] }>({ list: [], open: null, grabbed: [] });
 
