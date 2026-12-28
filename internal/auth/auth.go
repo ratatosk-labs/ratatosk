@@ -76,6 +76,8 @@ type Auth struct {
 	provider  *oidc.Provider
 	hash      string // local admin's password hash
 	setupCode string // local, while no admin exists
+	apiEnv    string // RATATOSK_API_KEY
+	apiHash   string // the key created on the Status page, hashed
 
 	loginMu sync.Mutex // local logins run one at a time
 }
@@ -111,6 +113,10 @@ func New(ctx context.Context, c *config.Config, sessionKey []byte, st Store) (*A
 	public := strings.TrimRight(c.Server.PublicURL, "/")
 	a := &Auth{cfg: c.Auth, public: public, secret: c.Secrets.OIDCClientSecret, aead: aead,
 		secure: strings.HasPrefix(public, "https://"), now: time.Now, store: st, failDelay: time.Second}
+	a.apiEnv = c.Secrets.APIKey
+	if a.apiHash, err = st.Secret(ctx, APIKeySecret); err != nil {
+		return nil, err
+	}
 	switch c.Auth.Mode {
 	case config.AuthLocal:
 		if a.hash, err = st.Secret(ctx, AdminSecret); err != nil {
@@ -256,6 +262,10 @@ func (a *Auth) logout(w http.ResponseWriter, r *http.Request) {
 // With auth.mode none every request is the anonymous admin.
 func (a *Auth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r, sent := a.machine(r); sent { // the key decides, whatever the auth mode
+			next.ServeHTTP(w, r)
+			return
+		}
 		if a.cfg.Mode == config.AuthNone {
 			next.ServeHTTP(w, r.WithContext(WithUser(r.Context(), anonymous)))
 			return

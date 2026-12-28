@@ -15,6 +15,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -39,6 +40,7 @@ type Server struct {
 	ConfigProblem func() string     // why the config file is not (fully) in effect; nil: never
 	Profiles      *profiles.Manager // the Profiles page; nil: no page (tests)
 	Secrets       *secrets.Manager  // service secrets set on the Status page; nil: none (tests)
+	APIKeys       APIKeys           // the Silo plugin's key; nil: none (tests)
 	Rules         func() *cf.RuleSet
 	HTTP          *http.Client
 	Version       string
@@ -51,7 +53,9 @@ type Server struct {
 	Ctx context.Context
 
 	tasks tasks
-	conns conns
+	// requestMu runs Silo's requests one at a time, so a retry cannot add a title twice
+	requestMu sync.Mutex
+	conns     conns
 	// unknown counts what the Manual import page lists as unknown in the roots,
 	// for the sidebar: walking the roots on every poll would be too slow.
 	unknownCount struct {
@@ -84,6 +88,15 @@ type handler func(r *http.Request, u auth.User) (any, error)
 func (s *Server) Routes(mux *http.ServeMux) {
 	view := func(pattern string, h handler) { mux.Handle(pattern, s.handle(auth.Viewer, h)) }
 	admin := func(pattern string, h handler) { mux.Handle(pattern, s.handle(auth.Admin, h)) }
+	machine := func(pattern string, h handler) { mux.Handle(pattern, s.handle(auth.Machine, h)) }
+
+	machine("GET /api/requests/options", s.requestOptions)
+	machine("POST /api/requests", s.request)
+	machine("POST /api/requests/status", s.requestStatus)
+	if s.APIKeys != nil {
+		admin("POST /api/apikey", s.createAPIKey)
+		admin("DELETE /api/apikey", s.removeAPIKey)
+	}
 
 	if s.Profiles != nil {
 		s.profileRoutes(view, admin)
@@ -181,6 +194,12 @@ func (s *Server) handle(role auth.Role, h handler) http.Handler {
 		switch {
 		case !ok:
 			writeErr(w, &Error{http.StatusUnauthorized, "not signed in"})
+			return
+		case role == auth.Machine && u.Role != auth.Machine:
+			writeErr(w, &Error{http.StatusForbidden, "this route needs the API key"})
+			return
+		case role != auth.Machine && u.Role == auth.Machine:
+			writeErr(w, &Error{http.StatusForbidden, "the API key reaches only /api/requests"})
 			return
 		case role == auth.Admin && u.Role != auth.Admin:
 			writeErr(w, &Error{http.StatusForbidden, "admin role required"})

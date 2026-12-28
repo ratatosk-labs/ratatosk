@@ -218,6 +218,7 @@ func serve(cfgPath, dataDir string, getenv func(string) string) error {
 	if err != nil {
 		return err
 	}
+	apiSrv.APIKeys = authn
 	srv := &http.Server{
 		Addr:              cur.Get().Server.Listen,
 		Handler:           routes(st, authn, apiSrv),

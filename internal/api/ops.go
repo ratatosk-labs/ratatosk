@@ -128,7 +128,10 @@ func active(state string) bool {
 
 // queue lists active downloads with live progress; finished ones are in history.
 func (s *Server) queue(r *http.Request, _ auth.User) (any, error) {
-	ctx := r.Context()
+	return s.queueEntries(r.Context())
+}
+
+func (s *Server) queueEntries(ctx context.Context) ([]queueEntry, error) {
 	rows, err := s.Store.Q.ListActiveDownloads(ctx)
 	if err != nil {
 		return nil, err
