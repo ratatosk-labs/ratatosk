@@ -28,6 +28,7 @@ import (
 	"ratatosk/internal/profiles"
 	"ratatosk/internal/secrets"
 	"ratatosk/internal/store"
+	"ratatosk/internal/webhooks"
 	"ratatosk/web"
 )
 
@@ -218,7 +219,14 @@ func serve(cfgPath, dataDir string, getenv func(string) string) error {
 	if err != nil {
 		return err
 	}
+	authn.UseConfig(cur.Get)
 	apiSrv.APIKeys = authn
+	wh, err := webhooks.New(st, key, &http.Client{Timeout: 30 * time.Second}, buildVersion())
+	if err != nil {
+		return err
+	}
+	apiSrv.Webhooks = wh
+	go wh.Run(ctx)
 	srv := &http.Server{
 		Addr:              cur.Get().Server.Listen,
 		Handler:           routes(st, authn, apiSrv),

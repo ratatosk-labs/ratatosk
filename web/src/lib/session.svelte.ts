@@ -54,4 +54,5 @@ export const searching = () => session.user?.downloads ?? true;
 
 /** Whether a page is shown: a library's page only while that library is on, the download pages only while searching. */
 export const pageOn = (href: string) =>
-	(!libraries.some((l) => l.href === href) || librariesOn().some((l) => l.href === href)) && (searching() || !['/queue', '/blocklist'].includes(href));
+	(!libraries.some((l) => l.href === href) || librariesOn().some((l) => l.href === href)) && (searching() || !['/queue', '/blocklist'].includes(href)) &&
+	(isAdmin() || href !== '/integrations');

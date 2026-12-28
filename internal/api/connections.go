@@ -148,7 +148,7 @@ func (s *Server) connLevel() string {
 
 // status reports jobs, the connections and free disk space.
 func (s *Server) status(r *http.Request, _ auth.User) (any, error) {
-	return map[string]any{"version": s.Version, "jobs": scheduler.Statuses(), "connections": s.Connections(r.Context()), "disks": Disks(s.Config()), "apiKey": s.apiKeySource()}, nil
+	return map[string]any{"version": s.Version, "jobs": scheduler.Statuses(), "connections": s.Connections(r.Context()), "disks": Disks(s.Config())}, nil
 }
 
 // setSecret sets ("" removes) a service secret its variable leaves unset,

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,7 +66,7 @@ func TestRequestMovie(t *testing.T) {
 	if !it.Monitored || it.Profile != "movies" {
 		t.Errorf("item %+v", it)
 	}
-	if hs := e.history("movie.added"); len(hs) != 1 || hs[0].Actor != "api:key" {
+	if hs := e.history("movie.added"); len(hs) != 1 || hs[0].Actor != "api:silo" {
 		t.Errorf("history %+v", hs)
 	}
 	if st := e.requestState(res.ItemID, nil); st.Status != "queued" || st.NotOut != "" {
@@ -223,17 +224,22 @@ func TestMapSeasons(t *testing.T) {
 
 type fakeKeys struct{ source string }
 
-func (f *fakeKeys) APIKeySource() string { return f.source }
-func (f *fakeKeys) CreateAPIKey(context.Context) (string, error) {
-	if f.source == "env" {
-		return "", auth.ErrAPIKeyEnv
+func (f *fakeKeys) APIKeys(context.Context) ([]auth.KeyInfo, error) {
+	return []auth.KeyInfo{{Name: "silo", Scope: "requests", Source: f.source}}, nil
+}
+func (f *fakeKeys) CreateAPIKey(_ context.Context, name string) (string, error) {
+	switch {
+	case name != "silo":
+		return "", auth.ErrKeyUnknown
+	case f.source == "env":
+		return "", auth.ErrKeyEnv
 	}
 	f.source = "ui"
 	return "rtk_new", nil
 }
-func (f *fakeKeys) RemoveAPIKey(context.Context) error {
+func (f *fakeKeys) RemoveAPIKey(_ context.Context, name string) error {
 	if f.source == "env" {
-		return auth.ErrAPIKeyEnv
+		return auth.ErrKeyEnv
 	}
 	f.source = ""
 	return nil
@@ -249,25 +255,48 @@ func TestAPIKeyRoutes(t *testing.T) {
 		role := map[string]auth.Role{"admin": auth.Admin, "viewer": auth.Viewer}[r.Header.Get("X-Test-User")]
 		mux.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), auth.User{Sub: "ada", Name: "Ada", Role: role})))
 	})
-	if code := e.do("viewer", "POST", "/api/apikey", nil, nil); code != 403 {
+	if code := e.do("viewer", "POST", "/api/apikeys/silo", nil, nil); code != 403 {
 		t.Errorf("viewer creates: %d", code)
 	}
 	var got map[string]string
-	e.ok("POST", "/api/apikey", nil, &got)
-	if got["key"] != "rtk_new" || len(e.history("apikey.created")) != 1 {
+	e.ok("POST", "/api/apikeys/silo", nil, &got)
+	if got["key"] != "rtk_new" || len(e.history("apikey.created")) != 1 || !strings.Contains(string(e.history("apikey.created")[0].Data), `"silo"`) {
 		t.Errorf("create %v", got)
 	}
-	var status map[string]any
-	e.ok("GET", "/api/status", nil, &status)
-	if status["apiKey"] != "ui" {
-		t.Errorf("status apiKey %v", status["apiKey"])
+	var list []auth.KeyInfo
+	e.ok("GET", "/api/apikeys", nil, &list)
+	if len(list) != 1 || list[0].Source != "ui" {
+		t.Errorf("list %v", list)
 	}
-	e.ok("DELETE", "/api/apikey", nil, nil)
+	if code := e.do("admin", "POST", "/api/apikeys/other", nil, nil); code != 404 {
+		t.Errorf("an undeclared key: %d", code)
+	}
+	e.ok("DELETE", "/api/apikeys/silo", nil, nil)
 	if keys.source != "" || len(e.history("apikey.removed")) != 1 {
 		t.Error("remove")
 	}
 	keys.source = "env"
-	if code := e.do("admin", "POST", "/api/apikey", nil, nil); code != 409 {
+	if code := e.do("admin", "POST", "/api/apikeys/silo", nil, nil); code != 409 {
 		t.Errorf("create with the env key: %d", code)
+	}
+}
+
+// A read key reads; only a requests key adds titles. Keys reach nothing else.
+func TestAPIKeyScopes(t *testing.T) {
+	e := newEnv(t)
+	if code := e.do("reader", "GET", "/api/requests/options", nil, nil); code != 200 {
+		t.Errorf("read key, options: %d", code)
+	}
+	if code := e.do("reader", "GET", "/api/changes", nil, nil); code != 200 {
+		t.Errorf("read key, changes: %d", code)
+	}
+	if code := e.do("reader", "POST", "/api/requests", map[string]any{"kind": "movie", "tmdbId": 603}, nil); code != 403 {
+		t.Errorf("read key adds a request: %d", code)
+	}
+	if code := e.do("silo", "GET", "/api/changes", nil, nil); code != 200 {
+		t.Errorf("requests key, changes: %d", code)
+	}
+	if code := e.do("reader", "GET", "/api/items", nil, nil); code != 403 {
+		t.Errorf("read key, items: %d", code)
 	}
 }

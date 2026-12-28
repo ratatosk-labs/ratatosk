@@ -15,7 +15,7 @@ type Secrets struct {
 	TMDBAPIKey       string            // movie and series metadata
 	TVDBAPIKey       string            // empty: TheTVDB off
 	TVDBPIN          string            // subscriber PIN, for a user-supported key
-	APIKey           string            // the API key; empty: created on the Status page, or none
+	APIKeys          map[string]string // declared key name → its key from RATATOSK_API_KEY_<NAME>; else made in the UI
 	Clients          map[string]ClientSecret
 	Env              map[string]bool // variables that were set: their secrets cannot be set in the UI
 }
@@ -32,8 +32,10 @@ const (
 	EnvTMDBAPIKey       = "RATATOSK_TMDB_API_KEY"
 	EnvTVDBAPIKey       = "RATATOSK_TVDB_API_KEY"
 	EnvTVDBPIN          = "RATATOSK_TVDB_PIN"
-	EnvAPIKey           = "RATATOSK_API_KEY"
 )
+
+// APIKeyEnv is the variable of a declared API key.
+func APIKeyEnv(name string) string { return "RATATOSK_API_KEY_" + strings.ToUpper(name) }
 
 // IndexerEnv is the variable of an indexer's API key.
 func IndexerEnv(name string) string { return "RATATOSK_INDEXER_" + strings.ToUpper(name) + "_API_KEY" }
@@ -122,7 +124,10 @@ func readSecrets(c *Config, getenv func(string) string, errs []error) (Secrets, 
 	}
 	s.TMDBAPIKey = get(EnvTMDBAPIKey)
 	s.TVDBAPIKey, s.TVDBPIN = get(EnvTVDBAPIKey), get(EnvTVDBPIN)
-	s.APIKey = get(EnvAPIKey)
+	s.APIKeys = map[string]string{}
+	for _, k := range c.APIKeys {
+		s.APIKeys[k.Name] = get(APIKeyEnv(k.Name))
+	}
 	if c.Auth.Mode == AuthOIDC {
 		if s.OIDCClientSecret = get(EnvOIDCClientSecret); s.OIDCClientSecret == "" {
 			errs = append(errs, fmt.Errorf("%s is unset", EnvOIDCClientSecret))

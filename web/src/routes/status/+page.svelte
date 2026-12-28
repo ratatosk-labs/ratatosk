@@ -10,33 +10,13 @@
 	import { pollActivity } from '$lib/ui.svelte';
 	import IconKey from '~icons/solar/key-minimalistic-linear';
 	import IconLock from '~icons/solar/lock-keyhole-linear';
-	import Confirm from '$lib/components/Confirm.svelte';
 
 	type Status = {
 		version: string;
 		jobs: { name: string; running: boolean; lastRun: string; lastSuccess: string; lastError?: string }[];
 		connections: Conn[];
 		disks: { paths: string[]; free: number; total: number; low?: boolean; error?: string }[];
-		apiKey: 'env' | 'ui' | ''; // where the API key comes from
 	};
-	// the API key: shown once, when made; recreating ends the old one
-	let newKey = $state<string | null>(null);
-	let confirmKey = $state<'recreate' | 'remove' | null>(null);
-	async function makeKey() {
-		let res: { key: string } | null = null;
-		if (!(await act(async () => (res = await api<{ key: string }>('POST', '/apikey'))))) return;
-		newKey = res!.key;
-		if (status) status.apiKey = 'ui';
-	}
-	async function removeKey() {
-		if (!(await act(() => api('DELETE', '/apikey'), 'API key removed'))) return;
-		if (status) status.apiKey = '';
-	}
-	async function copyKey() {
-		if (!newKey) return;
-		await navigator.clipboard.writeText(newKey);
-		toast.success('Copied');
-	}
 	// a secret from its variable is read-only here; without one it can be set (never shown back)
 	type Secret = { name: string; label: string; source: 'env' | 'ui' | '' };
 	type Conn = { name: string; ok: boolean; missing?: boolean; off?: boolean; degraded?: boolean; error?: string; secrets: Secret[] }; // off: optional, no key (TheTVDB); degraded: answers, but a service behind it fails
@@ -145,25 +125,6 @@
 			</div>
 		{/each}
 	</div>
-
-	{#if isAdmin()}
-		<h2 class="mt-8 mb-2 text-heading font-semibold">API key</h2>
-		<div class="max-w-xl rounded-lg border border-border bg-surface px-4 py-3">
-			<p class="text-caption text-fg-muted">Sent as the <code>X-Api-Key</code> header.</p>
-			<div class="mt-2 flex items-center gap-2">
-				{#if status.apiKey === 'env'}
-					<p class="flex items-center gap-1.5 text-caption text-fg-muted"><IconLock class="size-3.5" /> From <code>RATATOSK_API_KEY</code></p>
-				{:else if status.apiKey === 'ui'}
-					<Badge variant="success">set</Badge>
-					<Button size="sm" variant="ghost" class="ml-auto" onclick={() => (confirmKey = 'recreate')}>Recreate</Button>
-					<Button size="sm" variant="ghost" onclick={() => (confirmKey = 'remove')}>Remove</Button>
-				{:else}
-					<Badge variant="muted">none</Badge>
-					<Button size="sm" class="ml-auto" onclick={makeKey}>Create</Button>
-				{/if}
-			</div>
-		</div>
-	{/if}
 
 	{#if indexers.length}
 		<h2 class="mt-8 mb-2 text-heading font-semibold">Indexers</h2>
@@ -321,22 +282,3 @@
 	</Dialog.Content>
 </Dialog.Root>
 
-<Confirm open={confirmKey !== null} title={confirmKey === 'remove' ? 'Remove the API key?' : 'Recreate the API key?'}
-	action={confirmKey === 'remove' ? 'Remove' : 'Recreate'} destructive
-	onconfirm={() => (confirmKey === 'remove' ? removeKey() : makeKey(), (confirmKey = null))}>
-	The old key stops working at once{confirmKey === 'remove' ? '' : ', and the new one is shown once'}.
-</Confirm>
-
-<Dialog.Root open={newKey !== null} onOpenChange={(o) => !o && (newKey = null)}>
-	<Dialog.Content class="max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>API key</Dialog.Title>
-			<Dialog.Description>Copy it now: it is not shown again.</Dialog.Description>
-		</Dialog.Header>
-		<Input readonly value={newKey ?? ''} class="font-mono" onfocus={(e) => e.currentTarget.select()} />
-		<Dialog.Footer>
-			<Button variant="ghost" onclick={() => (newKey = null)}>Close</Button>
-			<Button onclick={copyKey}>Copy</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>

@@ -374,10 +374,12 @@ func (im *Importer) place(ctx context.Context, cfg *config.Config, a library.Act
 	if len(subs) > 0 {
 		im.Lib.ReadSubFiles(ctx, itemID)
 	}
+	var gone []string // replaced files, for webhooks' upgrade events
 	for _, f := range replaced {
 		if f.ID == fileID {
 			continue
 		}
+		gone = append(gone, f.RelPath)
 		if err := im.Lib.RemoveFile(ctx, a, itemID, f.ID, "upgrade"); err != nil {
 			return err
 		}
@@ -393,6 +395,9 @@ func (im *Importer) place(ctx context.Context, cfg *config.Config, a library.Act
 	action, data := "file.imported", map[string]any{"release": releaseTitle, "source": c.path, "path": name, "quality": info.Quality.Name}
 	if len(subs) > 0 {
 		data["subtitles"] = subs
+	}
+	if len(gone) > 0 {
+		data["replaced"] = gone
 	}
 	if dlID != 0 {
 		action, data["download"] = "download.imported", dlID

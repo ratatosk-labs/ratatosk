@@ -29,6 +29,7 @@ import (
 	"ratatosk/internal/scheduler"
 	"ratatosk/internal/secrets"
 	"ratatosk/internal/store"
+	"ratatosk/internal/webhooks"
 )
 
 type Server struct {
@@ -40,7 +41,8 @@ type Server struct {
 	ConfigProblem func() string     // why the config file is not (fully) in effect; nil: never
 	Profiles      *profiles.Manager // the Profiles page; nil: no page (tests)
 	Secrets       *secrets.Manager  // service secrets set on the Status page; nil: none (tests)
-	APIKeys       APIKeys           // the API key; nil: none (tests)
+	APIKeys       APIKeys           // the declared API keys; nil: none (tests)
+	Webhooks      *webhooks.Manager // nil: none (tests)
 	Rules         func() *cf.RuleSet
 	HTTP          *http.Client
 	Version       string
@@ -88,15 +90,19 @@ type handler func(r *http.Request, u auth.User) (any, error)
 func (s *Server) Routes(mux *http.ServeMux) {
 	view := func(pattern string, h handler) { mux.Handle(pattern, s.handle(auth.Viewer, h)) }
 	admin := func(pattern string, h handler) { mux.Handle(pattern, s.handle(auth.Admin, h)) }
-	machine := func(pattern string, h handler) { mux.Handle(pattern, s.handle(auth.Machine, h)) }
+	key := func(scope, pattern string, h handler) { mux.Handle(pattern, s.handle(auth.Machine, scoped(scope, h))) }
 
-	machine("GET /api/requests/options", s.requestOptions)
-	machine("POST /api/requests", s.request)
-	machine("POST /api/requests/status", s.requestStatus)
-	machine("GET /api/changes", s.changes)
+	key(config.ScopeRead, "GET /api/requests/options", s.requestOptions)
+	key(config.ScopeRequests, "POST /api/requests", s.request)
+	key(config.ScopeRead, "POST /api/requests/status", s.requestStatus)
+	key(config.ScopeRead, "GET /api/changes", s.changes)
 	if s.APIKeys != nil {
-		admin("POST /api/apikey", s.createAPIKey)
-		admin("DELETE /api/apikey", s.removeAPIKey)
+		admin("GET /api/apikeys", s.listAPIKeys)
+		admin("POST /api/apikeys/{name}", s.createAPIKey)
+		admin("DELETE /api/apikeys/{name}", s.removeAPIKey)
+	}
+	if s.Webhooks != nil {
+		s.webhookRoutes(admin)
 	}
 
 	if s.Profiles != nil {
@@ -197,10 +203,10 @@ func (s *Server) handle(role auth.Role, h handler) http.Handler {
 			writeErr(w, &Error{http.StatusUnauthorized, "not signed in"})
 			return
 		case role == auth.Machine && u.Role != auth.Machine:
-			writeErr(w, &Error{http.StatusForbidden, "this route needs the API key"})
+			writeErr(w, &Error{http.StatusForbidden, "this route needs an API key"})
 			return
 		case role != auth.Machine && u.Role == auth.Machine:
-			writeErr(w, &Error{http.StatusForbidden, "this route is not open to the API key"})
+			writeErr(w, &Error{http.StatusForbidden, "this route is not open to API keys"})
 			return
 		case role == auth.Admin && u.Role != auth.Admin:
 			writeErr(w, &Error{http.StatusForbidden, "admin role required"})
@@ -281,4 +287,14 @@ func changesRoots(path string) bool {
 		}
 	}
 	return false
+}
+
+// scoped refuses a key whose scope does not cover the route: requests covers read.
+func scoped(scope string, h handler) handler {
+	return func(r *http.Request, u auth.User) (any, error) {
+		if scope == config.ScopeRequests && u.Scope != config.ScopeRequests {
+			return nil, &Error{http.StatusForbidden, "the API key " + u.Name + " has scope " + u.Scope + ": this needs scope requests"}
+		}
+		return h(r, u)
+	}
 }

@@ -163,3 +163,14 @@ type State struct {
 	Key   string
 	Value string
 }
+
+type Webhook struct {
+	ID        int64
+	Name      string
+	Url       string
+	Events    string
+	After     int64
+	LastAt    string
+	LastError string
+	CreatedAt string
+}

@@ -230,7 +230,7 @@ func (s *Service) Reassign(ctx context.Context, a Actor, fileID, itemID int64, n
 			}
 		}
 		return s.history(ctx, q, a, "file.reassigned", itemID, 0, fileID, map[string]any{
-			"fromItem": f.ItemID, "path": rel, "episodes": episodeIDs})
+			"fromItem": f.ItemID, "fromPath": f.RelPath, "path": rel, "episodes": episodeIDs})
 	})
 	if err != nil {
 		undo()

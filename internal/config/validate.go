@@ -124,6 +124,20 @@ func (c *Config) validate() []error {
 		}
 	}
 
+	keys := map[string]bool{}
+	for i, k := range c.APIKeys {
+		p := fmt.Sprintf("apiKeys[%d]", i)
+		if !clientNameRe.MatchString(k.Name) {
+			add(p+".name", "must match [a-z0-9_]+, got %q", k.Name)
+		} else if keys[k.Name] {
+			add(p+".name", "duplicate key name %q", k.Name)
+		}
+		keys[k.Name] = true
+		if k.Scope != ScopeRead && k.Scope != ScopeRequests {
+			add(p+".scope", "must be read or requests, got %q", k.Scope)
+		}
+	}
+
 	seen := map[string]bool{}
 	for i, cl := range c.Clients {
 		p := fmt.Sprintf("clients[%d]", i)

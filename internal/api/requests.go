@@ -3,6 +3,7 @@ package api
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -20,13 +21,13 @@ import (
 	"ratatosk/internal/store/db"
 )
 
-// The Silo plugin's API, reached with the API key only.
+// The Silo plugin's API, reached with an API key only.
 
-// APIKeys is the machine key (auth.Auth).
+// APIKeys are the declared API keys (auth.Auth).
 type APIKeys interface {
-	APIKeySource() string
-	CreateAPIKey(ctx context.Context) (string, error)
-	RemoveAPIKey(ctx context.Context) error
+	APIKeys(ctx context.Context) ([]auth.KeyInfo, error)
+	CreateAPIKey(ctx context.Context, name string) (string, error)
+	RemoveAPIKey(ctx context.Context, name string) error
 }
 
 type requestLibrary struct {
@@ -471,44 +472,47 @@ func (s *Server) requestStatus(r *http.Request, _ auth.User) (any, error) {
 	return st, nil
 }
 
-// createAPIKey makes (or remakes) the API key; the answer is the only time
+// listAPIKeys lists the declared keys, never their values.
+func (s *Server) listAPIKeys(r *http.Request, _ auth.User) (any, error) {
+	return s.APIKeys.APIKeys(r.Context())
+}
+
+// createAPIKey makes (or remakes) a declared key; the answer is the only time
 // it can be read.
 func (s *Server) createAPIKey(r *http.Request, u auth.User) (any, error) {
-	key, err := s.APIKeys.CreateAPIKey(r.Context())
+	name := r.PathValue("name")
+	key, err := s.APIKeys.CreateAPIKey(r.Context(), name)
 	if err != nil {
 		return nil, apiKeyErr(err)
 	}
-	if err := s.keyHistory(r.Context(), u, "apikey.created"); err != nil {
+	if err := s.keyHistory(r.Context(), u, "apikey.created", name); err != nil {
 		return nil, err
 	}
 	return map[string]string{"key": key}, nil
 }
 
 func (s *Server) removeAPIKey(r *http.Request, u auth.User) (any, error) {
-	if err := s.APIKeys.RemoveAPIKey(r.Context()); err != nil {
+	name := r.PathValue("name")
+	if err := s.APIKeys.RemoveAPIKey(r.Context(), name); err != nil {
 		return nil, apiKeyErr(err)
 	}
-	return nil, s.keyHistory(r.Context(), u, "apikey.removed")
+	return nil, s.keyHistory(r.Context(), u, "apikey.removed", name)
 }
 
 func apiKeyErr(err error) error {
-	if err == auth.ErrAPIKeyEnv {
+	switch err {
+	case auth.ErrKeyEnv:
 		return &Error{http.StatusConflict, err.Error()}
+	case auth.ErrKeyUnknown:
+		return &Error{http.StatusNotFound, err.Error()}
 	}
 	return err
 }
 
-func (s *Server) keyHistory(ctx context.Context, u auth.User, action string) error {
+func (s *Server) keyHistory(ctx context.Context, u auth.User, action, name string) error {
+	body, _ := json.Marshal(map[string]string{"name": name})
 	return s.Store.Q.InsertHistory(ctx, db.InsertHistoryParams{At: time.Now().UTC().Format(time.RFC3339),
-		Actor: u.Sub, ActorName: u.Name, Action: action, DataJson: "{}"})
-}
-
-// apiKeySource says where the API key comes from: env, ui or "" (none).
-func (s *Server) apiKeySource() string {
-	if s.APIKeys == nil {
-		return ""
-	}
-	return s.APIKeys.APIKeySource()
+		Actor: u.Sub, ActorName: u.Name, Action: action, DataJson: string(body)})
 }
 
 // libraryKind is a library as an item kind and series type (config.ProfileKind's inverse).

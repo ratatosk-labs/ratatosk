@@ -36,9 +36,10 @@ const (
 
 // User is the signed-in user of a request.
 type User struct {
-	Sub  string `json:"sub"`
-	Name string `json:"name"`
-	Role Role   `json:"role"`
+	Sub   string `json:"sub"`
+	Name  string `json:"name"`
+	Role  Role   `json:"role"`
+	Scope string `json:"-"` // an API key's: config.ScopeRead or ScopeRequests
 }
 
 type session struct {
@@ -74,10 +75,11 @@ type Auth struct {
 
 	mu        sync.Mutex
 	provider  *oidc.Provider
-	hash      string // local admin's password hash
-	setupCode string // local, while no admin exists
-	apiEnv    string // RATATOSK_API_KEY
-	apiHash   string // the key created on the Status page, hashed
+	hash      string                // local admin's password hash
+	setupCode string                // local, while no admin exists
+	conf      func() *config.Config // the config in effect, for the declared API keys
+	keyHashes map[string]string     // made keys' hashes by name, read on first use; "": none
+	used      map[string]time.Time  // each key's last use
 
 	loginMu sync.Mutex // local logins run one at a time
 }
@@ -113,10 +115,8 @@ func New(ctx context.Context, c *config.Config, sessionKey []byte, st Store) (*A
 	public := strings.TrimRight(c.Server.PublicURL, "/")
 	a := &Auth{cfg: c.Auth, public: public, secret: c.Secrets.OIDCClientSecret, aead: aead,
 		secure: strings.HasPrefix(public, "https://"), now: time.Now, store: st, failDelay: time.Second}
-	a.apiEnv = c.Secrets.APIKey
-	if a.apiHash, err = st.Secret(ctx, APIKeySecret); err != nil {
-		return nil, err
-	}
+	a.conf = func() *config.Config { return c }
+	a.keyHashes, a.used = map[string]string{}, map[string]time.Time{}
 	switch c.Auth.Mode {
 	case config.AuthLocal:
 		if a.hash, err = st.Secret(ctx, AdminSecret); err != nil {
@@ -327,3 +327,6 @@ func (a *Auth) readCookie(r *http.Request, name string, v any) bool {
 	}
 	return json.Unmarshal(plain, v) == nil
 }
+
+// UseConfig follows the config in effect (hot reload) for the declared API keys.
+func (a *Auth) UseConfig(cur func() *config.Config) { a.conf = cur }

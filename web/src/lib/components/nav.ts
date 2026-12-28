@@ -10,6 +10,7 @@ import IconBlocklist from '~icons/solar/forbidden-circle-linear';
 import IconStatus from '~icons/solar/pulse-2-linear';
 import IconConfig from '~icons/solar/settings-minimalistic-linear';
 import IconProfiles from '~icons/solar/tuning-2-linear';
+import IconIntegrations from '~icons/solar/plug-circle-linear';
 import IconAbout from '~icons/solar/info-circle-linear';
 
 type Page = { href: string; label: string; icon: Component; sub?: boolean }; // sub: indented under the page before
@@ -40,6 +41,7 @@ export const sections: { title: string; heading?: boolean; pages: Page[] }[] = [
 		pages: [
 			{ href: '/status', label: 'Status', icon: IconStatus },
 			{ href: '/profiles', label: 'Profiles', icon: IconProfiles },
+			{ href: '/integrations', label: 'Integrations', icon: IconIntegrations },
 			{ href: '/config', label: 'Configuration', icon: IconConfig },
 			{ href: '/about', label: 'About', icon: IconAbout }
 		]

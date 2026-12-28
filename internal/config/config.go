@@ -29,6 +29,7 @@ type Config struct {
 	Naming      Naming             `yaml:"naming"`
 	Import      Import             `yaml:"import"`
 	Metadata    Metadata           `yaml:"metadata"`
+	APIKeys     []APIKey           `yaml:"apiKeys"`
 
 	Secrets Secrets `yaml:"-"`
 	// ProfilesManaged: the file has no profiles section, so profiles, defaults
@@ -61,6 +62,30 @@ type Auth struct {
 // directly with the user's own keys.
 type Metadata struct {
 	URL string `yaml:"url"`
+}
+
+// API key scopes: read lists libraries and profiles, request status and file
+// changes; requests may also add titles and start their searches.
+const (
+	ScopeRead     = "read"
+	ScopeRequests = "requests"
+)
+
+// APIKey is a declared key for another service (Silo's plugin): its secret
+// comes from RATATOSK_API_KEY_<NAME>, else it is made on the Integrations page.
+type APIKey struct {
+	Name  string `yaml:"name"`  // [a-z0-9_]+: the actor api:<name> in history
+	Scope string `yaml:"scope"` // read | requests (default read)
+}
+
+// Key finds a declared key by name.
+func (c *Config) Key(name string) (APIKey, bool) {
+	for _, k := range c.APIKeys {
+		if k.Name == name {
+			return k, true
+		}
+	}
+	return APIKey{}, false
 }
 
 // DefaultMetadataURL is the public yggdrasil server.
@@ -365,6 +390,9 @@ func Parse(data []byte, getenv func(string) string) (*Config, error) {
 				c.Profiles[name] = p
 			}
 		}
+	}
+	for i := range c.APIKeys {
+		c.APIKeys[i].Scope = cmp.Or(c.APIKeys[i].Scope, ScopeRead)
 	}
 	for i := range c.Indexers.List {
 		ix := &c.Indexers.List[i]
