@@ -20,7 +20,7 @@ import (
 	"ratatosk/internal/store/db"
 )
 
-// The Silo plugin's API (§15 M7 plan), reached with the API key only.
+// The Silo plugin's API, reached with the API key only.
 
 // APIKeys is the machine key (auth.Auth).
 type APIKeys interface {
