@@ -36,13 +36,8 @@
 	});
 	// a phone browser pauses timers in the background: catch up on return
 	const visible = () => document.visibilityState === 'visible' && session.user && pollActivity();
-	// a fresh page load fades the app in; signing in crossfades from the login page instead
-	let fadeIn = $state(false);
 	$effect(() => {
-		if (!login && !session.user) {
-			fadeIn = true;
-			startSession();
-		}
+		if (!login && !session.user) startSession();
 	});
 </script>
 
@@ -55,7 +50,7 @@
 	{@render children()}
 {:else if session.user}
 	<!-- the page itself scrolls (not main), so keyboard scrolling and scroll restoration work -->
-	<div class="flex min-h-dvh gap-2 p-2 {backdrop() ? '' : 'bg-canvas'} {fadeIn ? 'transition-opacity duration-(--dur-slow) starting:opacity-0' : ''}">
+	<div class="flex min-h-dvh gap-2 p-2 {backdrop() ? '' : 'bg-canvas'}">
 		<aside
 			class="sticky top-2 hidden h-[calc(100dvh-1rem)] w-60 shrink-0 self-start rounded-xl border border-border p-2 lg:block {backdrop()
 				? 'bg-sidebar/70 backdrop-blur-xl'
