@@ -17,7 +17,7 @@
 		jobs: { name: string; running: boolean; lastRun: string; lastSuccess: string; lastError?: string }[];
 		connections: Conn[];
 		disks: { paths: string[]; free: number; total: number; low?: boolean; error?: string }[];
-		apiKey: 'env' | 'ui' | ''; // the Silo plugin's key
+		apiKey: 'env' | 'ui' | ''; // where the API key comes from
 	};
 	// the API key: shown once, when made; recreating ends the old one
 	let newKey = $state<string | null>(null);
@@ -149,7 +149,7 @@
 	{#if isAdmin()}
 		<h2 class="mt-8 mb-2 text-heading font-semibold">API key</h2>
 		<div class="max-w-xl rounded-lg border border-border bg-surface px-4 py-3">
-			<p class="text-caption text-fg-muted">For the Silo plugin: it reaches only the request API (<code>/api/requests</code>).</p>
+			<p class="text-caption text-fg-muted">Sent as the <code>X-Api-Key</code> header.</p>
 			<div class="mt-2 flex items-center gap-2">
 				{#if status.apiKey === 'env'}
 					<p class="flex items-center gap-1.5 text-caption text-fg-muted"><IconLock class="size-3.5" /> From <code>RATATOSK_API_KEY</code></p>
@@ -324,14 +324,14 @@
 <Confirm open={confirmKey !== null} title={confirmKey === 'remove' ? 'Remove the API key?' : 'Recreate the API key?'}
 	action={confirmKey === 'remove' ? 'Remove' : 'Recreate'} destructive
 	onconfirm={() => (confirmKey === 'remove' ? removeKey() : makeKey(), (confirmKey = null))}>
-	The old key stops working at once: Silo cannot reach ratatosk until it has {confirmKey === 'remove' ? 'a new one' : 'the new one'}.
+	The old key stops working at once{confirmKey === 'remove' ? '' : ', and the new one is shown once'}.
 </Confirm>
 
 <Dialog.Root open={newKey !== null} onOpenChange={(o) => !o && (newKey = null)}>
 	<Dialog.Content class="max-w-md">
 		<Dialog.Header>
 			<Dialog.Title>API key</Dialog.Title>
-			<Dialog.Description>Copy it into the ratatosk server in Silo now: it is not shown again.</Dialog.Description>
+			<Dialog.Description>Copy it now: it is not shown again.</Dialog.Description>
 		</Dialog.Header>
 		<Input readonly value={newKey ?? ''} class="font-mono" onfocus={(e) => e.currentTarget.select()} />
 		<Dialog.Footer>

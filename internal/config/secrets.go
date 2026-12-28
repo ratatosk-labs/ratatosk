@@ -15,7 +15,7 @@ type Secrets struct {
 	TMDBAPIKey       string            // movie and series metadata
 	TVDBAPIKey       string            // empty: TheTVDB off
 	TVDBPIN          string            // subscriber PIN, for a user-supported key
-	APIKey           string            // machine key for the Silo plugin; empty: created on the Status page, or none
+	APIKey           string            // the API key; empty: created on the Status page, or none
 	Clients          map[string]ClientSecret
 	Env              map[string]bool // variables that were set: their secrets cannot be set in the UI
 }

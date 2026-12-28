@@ -40,7 +40,7 @@ type Server struct {
 	ConfigProblem func() string     // why the config file is not (fully) in effect; nil: never
 	Profiles      *profiles.Manager // the Profiles page; nil: no page (tests)
 	Secrets       *secrets.Manager  // service secrets set on the Status page; nil: none (tests)
-	APIKeys       APIKeys           // the Silo plugin's key; nil: none (tests)
+	APIKeys       APIKeys           // the API key; nil: none (tests)
 	Rules         func() *cf.RuleSet
 	HTTP          *http.Client
 	Version       string
@@ -93,6 +93,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	machine("GET /api/requests/options", s.requestOptions)
 	machine("POST /api/requests", s.request)
 	machine("POST /api/requests/status", s.requestStatus)
+	machine("GET /api/changes", s.changes)
 	if s.APIKeys != nil {
 		admin("POST /api/apikey", s.createAPIKey)
 		admin("DELETE /api/apikey", s.removeAPIKey)
@@ -199,7 +200,7 @@ func (s *Server) handle(role auth.Role, h handler) http.Handler {
 			writeErr(w, &Error{http.StatusForbidden, "this route needs the API key"})
 			return
 		case role != auth.Machine && u.Role == auth.Machine:
-			writeErr(w, &Error{http.StatusForbidden, "the API key reaches only /api/requests"})
+			writeErr(w, &Error{http.StatusForbidden, "this route is not open to the API key"})
 			return
 		case role == auth.Admin && u.Role != auth.Admin:
 			writeErr(w, &Error{http.StatusForbidden, "admin role required"})

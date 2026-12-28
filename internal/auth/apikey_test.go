@@ -50,7 +50,7 @@ func TestAPIKeyFromStatusPage(t *testing.T) {
 	if st[APIKeySecret] == key || st[APIKeySecret] != keyHash(key) {
 		t.Fatalf("stored %q: the hash only", st[APIKeySecret])
 	}
-	if got := who(t, a, key); got != "api:silo/machine" {
+	if got := who(t, a, key); got != "api:key/machine" {
 		t.Fatalf("with the key: %q", got)
 	}
 	if who(t, a, key+"x") != "" || who(t, a, "") != "" {
@@ -81,7 +81,7 @@ func TestAPIKeyFromEnv(t *testing.T) {
 	if err := a.RemoveAPIKey(context.Background()); err != ErrAPIKeyEnv {
 		t.Errorf("remove with the env key: %v", err)
 	}
-	if who(t, a, "from-the-env") != "api:silo/machine" {
+	if who(t, a, "from-the-env") != "api:key/machine" {
 		t.Error("env key refused")
 	}
 	// auth.mode none makes everyone admin, but a wrong key is nobody.

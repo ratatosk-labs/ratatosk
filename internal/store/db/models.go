@@ -87,6 +87,15 @@ type History struct {
 	DataJson  string
 }
 
+type IndexerRequest struct {
+	Indexer string
+	At      string
+	Kind    string
+	Ok      int64
+	Error   string
+	Ms      int64
+}
+
 type Item struct {
 	ID              int64
 	Kind            string

@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -63,10 +64,14 @@ func (s *Service) SetFile(ctx context.Context, a Actor, itemID int64, f FileInfo
 // RemoveFile forgets a file record (the file on disk is not touched).
 func (s *Service) RemoveFile(ctx context.Context, a Actor, itemID, fileID int64, reason string) error {
 	return s.tx(ctx, func(q *db.Queries) error {
+		f, err := q.GetFile(ctx, fileID) // for its path; one already gone has none
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
 		if err := removeFileRecord(ctx, q, fileID); err != nil {
 			return err
 		}
-		return s.history(ctx, q, a, "file.removed", itemID, 0, fileID, map[string]any{"reason": reason})
+		return s.history(ctx, q, a, "file.removed", itemID, 0, fileID, map[string]any{"reason": reason, "path": f.RelPath})
 	})
 }
 

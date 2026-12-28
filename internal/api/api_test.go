@@ -229,7 +229,7 @@ func newEnv(t *testing.T) *env {
 		case "viewer":
 			r = r.WithContext(auth.WithUser(r.Context(), auth.User{Sub: "vic", Name: "Vic", Role: auth.Viewer}))
 		case "silo":
-			r = r.WithContext(auth.WithUser(r.Context(), auth.User{Sub: "api:silo", Name: "Silo", Role: auth.Machine}))
+			r = r.WithContext(auth.WithUser(r.Context(), auth.User{Sub: "api:key", Name: "API key", Role: auth.Machine}))
 		}
 		mux.ServeHTTP(w, r)
 	})

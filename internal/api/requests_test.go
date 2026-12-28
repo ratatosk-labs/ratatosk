@@ -65,7 +65,7 @@ func TestRequestMovie(t *testing.T) {
 	if !it.Monitored || it.Profile != "movies" {
 		t.Errorf("item %+v", it)
 	}
-	if hs := e.history("movie.added"); len(hs) != 1 || hs[0].Actor != "api:silo" {
+	if hs := e.history("movie.added"); len(hs) != 1 || hs[0].Actor != "api:key" {
 		t.Errorf("history %+v", hs)
 	}
 	if st := e.requestState(res.ItemID, nil); st.Status != "queued" || st.NotOut != "" {

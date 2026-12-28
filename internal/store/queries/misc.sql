@@ -48,3 +48,9 @@ SELECT * FROM downloads WHERE id = ?;
 
 -- name: DeleteBlocklist :exec
 DELETE FROM blocklist WHERE id = ?;
+
+-- name: ListHistoryAfter :many
+SELECT * FROM history WHERE id > ? ORDER BY id LIMIT ?;
+
+-- name: LastHistoryID :one
+SELECT CAST(COALESCE(MAX(id), 0) AS INTEGER) FROM history;

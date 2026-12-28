@@ -104,7 +104,7 @@ func (s *Service) failFile(ctx context.Context, a Actor, f db.File, block bool) 
 		if err := removeFileRecord(ctx, q, f.ID); err != nil {
 			return err
 		}
-		if err := s.history(ctx, q, a, "file.removed", f.ItemID, 0, f.ID, map[string]any{"reason": "deleted by " + by}); err != nil {
+		if err := s.history(ctx, q, a, "file.removed", f.ItemID, 0, f.ID, map[string]any{"reason": "deleted by " + by, "path": f.RelPath}); err != nil {
 			return err
 		}
 		return s.history(ctx, q, a, "release.failed", f.ItemID, 0, 0, map[string]any{"release": title, "file": f.RelPath})

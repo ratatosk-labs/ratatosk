@@ -145,6 +145,17 @@ func (q *Queries) InsertHistory(ctx context.Context, arg InsertHistoryParams) er
 	return err
 }
 
+const lastHistoryID = `-- name: LastHistoryID :one
+SELECT CAST(COALESCE(MAX(id), 0) AS INTEGER) FROM history
+`
+
+func (q *Queries) LastHistoryID(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, lastHistoryID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listActiveDownloads = `-- name: ListActiveDownloads :many
 SELECT id, client, client_id, release_json, decision_json, item_id, target_json, state, grabbed_at, grabbed_by, error FROM downloads
 WHERE state IN ('queued', 'downloading', 'completed', 'importing')
@@ -287,6 +298,48 @@ func (q *Queries) ListHistory(ctx context.Context, arg ListHistoryParams) ([]His
 		arg.Before,
 		arg.Lim,
 	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []History{}
+	for rows.Next() {
+		var i History
+		if err := rows.Scan(
+			&i.ID,
+			&i.At,
+			&i.Actor,
+			&i.ActorName,
+			&i.Action,
+			&i.ItemID,
+			&i.EpisodeID,
+			&i.FileID,
+			&i.DataJson,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHistoryAfter = `-- name: ListHistoryAfter :many
+SELECT id, at, actor, actor_name, "action", item_id, episode_id, file_id, data_json FROM history WHERE id > ? ORDER BY id LIMIT ?
+`
+
+type ListHistoryAfterParams struct {
+	ID    int64
+	Limit int64
+}
+
+func (q *Queries) ListHistoryAfter(ctx context.Context, arg ListHistoryAfterParams) ([]History, error) {
+	rows, err := q.db.QueryContext(ctx, listHistoryAfter, arg.ID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}

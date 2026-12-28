@@ -12,8 +12,8 @@ import (
 	"strings"
 )
 
-// Machine is the role of a request with the API key (the Silo plugin): it
-// reaches only the routes the API registers for it.
+// Machine is the role of a request with the API key: it reaches only the
+// routes the API registers for it.
 const Machine Role = "machine"
 
 // APIKeySecret is the store name of the API key's SHA-256 (the key itself is
@@ -23,7 +23,7 @@ const APIKeySecret = "api_key"
 // HeaderAPIKey carries the key; never a query string, which ends up in logs.
 const HeaderAPIKey = "X-Api-Key"
 
-var silo = User{Sub: "api:silo", Name: "Silo", Role: Machine}
+var keyUser = User{Sub: "api:key", Name: "API key", Role: Machine}
 
 // ErrAPIKeyEnv: RATATOSK_API_KEY is set, so the key cannot change in the UI.
 var ErrAPIKeyEnv = errors.New("the API key comes from RATATOSK_API_KEY")
@@ -88,8 +88,8 @@ func (a *Auth) validKey(key string) bool {
 	return want != "" && subtle.ConstantTimeCompare([]byte(keyHash(key)), []byte(want)) == 1
 }
 
-// machine handles a request that sends the API key: it acts as Silo, or as
-// nobody when the key is wrong (logged with the address).
+// machine handles a request that sends the API key: it acts as the key's user, or
+// as nobody when the key is wrong (logged with the address).
 func (a *Auth) machine(r *http.Request) (*http.Request, bool) {
 	key := strings.TrimSpace(r.Header.Get(HeaderAPIKey))
 	if key == "" {
@@ -99,5 +99,5 @@ func (a *Auth) machine(r *http.Request) (*http.Request, bool) {
 		slog.Warn("api key refused", "addr", r.RemoteAddr, "path", r.URL.Path)
 		return r, true
 	}
-	return r.WithContext(WithUser(r.Context(), silo)), true
+	return r.WithContext(WithUser(r.Context(), keyUser)), true
 }
