@@ -255,9 +255,12 @@ func (im *Importer) manualOne(ctx context.Context, cfg *config.Config, a library
 	if err != nil {
 		return "", err
 	}
-	fi, err := os.Stat(p)
+	fi, err := os.Lstat(p)
 	if err != nil {
 		return "", err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a regular file", filepath.Base(p))
 	}
 	lib, err := im.snapshot(ctx)
 	if err != nil {

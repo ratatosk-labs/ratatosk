@@ -365,3 +365,26 @@ func TestImportDangerousFiles(t *testing.T) {
 		t.Errorf("video with exe: %+v %v", out, err)
 	}
 }
+
+// A symlink in a download is never a candidate: it could point at any file
+// ratatosk can read, which copy mode would put in the library.
+func TestVideoFilesSkipsSymlinks(t *testing.T) {
+	dir := t.TempDir()
+	secret := filepath.Join(t.TempDir(), "ratatosk.db")
+	os.WriteFile(secret, []byte("x"), 0o600)
+	os.WriteFile(filepath.Join(dir, "The.Show.S01E01.1080p.WEB-DL-GRP.mkv"), make([]byte, 10), 0o644)
+	if err := os.Symlink(secret, filepath.Join(dir, "The.Show.S01E02.1080p.WEB-DL-GRP.mkv")); err != nil {
+		t.Fatal(err)
+	}
+	os.Symlink(secret, filepath.Join(dir, "The.Show.S01E01.1080p.WEB-DL-GRP.en.srt"))
+	cands, err := videoFiles("series", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cands) != 1 || !strings.HasSuffix(cands[0].path, "S01E01.1080p.WEB-DL-GRP.mkv") {
+		t.Fatalf("candidates = %v, want only the regular file", cands)
+	}
+	if subs := importSubtitles("copy", filepath.Dir(dir), cands[0].path, filepath.Join(t.TempDir(), "Show - S01E01.mkv")); len(subs) != 0 {
+		t.Fatalf("subtitles placed: %v", subs)
+	}
+}

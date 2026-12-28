@@ -45,6 +45,9 @@ func TestJobFolder(t *testing.T) {
 		{"/dl", "dl", false},
 		{"/other/Show.S01E01-GRP", "Show.S01E01-GRP", false},
 		{"/dl/complete/Other", "Show", false},
+		{"/dl/complete/tv", "t", false},                             // a longer word is another folder
+		{"/dl/complete/Show.S01E01-GRP.1", "Show.S01E01-GRP", true}, // a duplicate job
+		{"/dl/Show.S01E01-GRP.mkv", "Show.S01E01-GRP", true},
 	} {
 		if got := jobFolder("/dl", c.dir, c.title); got != c.want {
 			t.Errorf("%q %q: %v", c.dir, c.title, got)

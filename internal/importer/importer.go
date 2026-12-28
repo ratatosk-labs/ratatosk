@@ -264,7 +264,8 @@ func videoFiles(kind, dir string) ([]*candidate, error) {
 		if rel == "." {
 			rel = d.Name()
 		}
-		if d.IsDir() || !parse.IsVideo(kind, d.Name()) || library.IsSample(rel) {
+		// regular files only: a symlink in a download could point anywhere
+		if !d.Type().IsRegular() || !parse.IsVideo(kind, d.Name()) || library.IsSample(rel) {
 			return nil
 		}
 		fi, err := d.Info()

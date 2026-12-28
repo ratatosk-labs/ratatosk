@@ -239,7 +239,13 @@ func (j *Queue) handle(ctx context.Context, cfg *config.Config, client download.
 // downloads itself, and named after the job (an empty name names nothing).
 func jobFolder(downloads, dir, title string) bool {
 	rel, ok := config.Within(downloads, dir)
-	return ok && rel != "." && title != "" && strings.HasPrefix(filepath.Base(dir), title)
+	base := filepath.Base(dir)
+	if !ok || rel == "." || title == "" || !strings.HasPrefix(base, title) {
+		return false
+	}
+	// the name itself, or with a suffix (".1" for a duplicate, ".mkv" for a lone file), never a longer word ("t" is not "tv")
+	rest := base[len(title):]
+	return rest == "" || strings.ContainsRune(". ([", rune(rest[0]))
 }
 
 // fail blocklists the release and removes it from the client

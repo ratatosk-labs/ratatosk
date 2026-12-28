@@ -43,7 +43,7 @@ func importSubtitles(mode, downloads, src, dst string) []string {
 			if atRoot && p != dir {
 				return filepath.SkipDir
 			}
-		case slices.Contains(subtitleExts, strings.ToLower(filepath.Ext(p))):
+		case slices.Contains(subtitleExts, strings.ToLower(filepath.Ext(p))) && d.Type().IsRegular():
 			lang, tags := parse.SubtitleLanguage(d.Name())
 			subs = append(subs, subtitle{path: p, lang: lang, ext: filepath.Ext(p), tags: tags})
 		case parse.IsVideo("", d.Name()) && !library.IsSample(d.Name()):
