@@ -96,6 +96,8 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	key(config.ScopeRequests, "POST /api/requests", s.request)
 	key(config.ScopeRead, "POST /api/requests/status", s.requestStatus)
 	key(config.ScopeRead, "GET /api/changes", s.changes)
+	key(config.ScopeRead, "GET /api/v3/system/status", s.arrStatus)
+	key(config.ScopeRead, "GET /api/v3/rootfolder", s.arrRootFolders)
 	if s.APIKeys != nil {
 		admin("GET /api/apikeys", s.listAPIKeys)
 		admin("POST /api/apikeys/{name}", s.createAPIKey)
