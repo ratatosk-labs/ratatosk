@@ -253,3 +253,32 @@ func TestChecks(t *testing.T) {
 		t.Error("the URL is stored in the clear")
 	}
 }
+
+// Run sends a committed row at once, not at its next 5 s round.
+func TestRunWakes(t *testing.T) {
+	e := newEnv(t)
+	rcv := newReceiver(t)
+	show := e.item("series", "/media/tv/Show")
+	if _, err := e.m.Create(e.ctx, ada, Input{Name: "app", URL: rcv.URL, Events: Triggers}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(e.ctx)
+	done := make(chan struct{})
+	go func() { e.m.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+
+	if err := e.st.InsertHistory(e.ctx, db.InsertHistoryParams{At: e.now.Format(time.RFC3339), Actor: "system",
+		Action: "download.imported", ItemID: sql.NullInt64{Int64: show, Valid: true}, FileID: sql.NullInt64{Int64: 9, Valid: true},
+		DataJson: `{"path": "Season 01/S01E01.mkv"}`}); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		rcv.mu.Lock()
+		n := len(rcv.got)
+		rcv.mu.Unlock()
+		if n > 0 {
+			return
+		}
+	}
+	t.Fatal("not delivered within 2 s")
+}

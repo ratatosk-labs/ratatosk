@@ -198,5 +198,5 @@ func (m *Manager) save(ctx context.Context, a library.Actor, action, name, value
 	}); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return m.Store.Commit(tx)
 }

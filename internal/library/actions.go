@@ -182,5 +182,9 @@ func (s *Service) Unblock(ctx context.Context, a Actor, id int64) error {
 // Record writes a history entry for a change outside the library (the UI
 // background).
 func (s *Service) Record(ctx context.Context, a Actor, action string, data any) error {
-	return s.history(ctx, s.Store.Q, a, action, 0, 0, 0, data)
+	if err := s.history(ctx, s.Store.Q, a, action, 0, 0, 0, data); err != nil {
+		return err
+	}
+	s.Store.Notify()
+	return nil
 }

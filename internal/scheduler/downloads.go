@@ -103,7 +103,7 @@ func (g *Grabber) GrabAs(ctx context.Context, d *decide.Decision, a library.Acto
 	data, _ := json.Marshal(map[string]any{"download": dlID, "release": d.Release.Title, "indexer": d.Release.Indexer,
 		"client": c.Name, "quality": d.Parsed.Quality.Name, "score": d.Score})
 	slog.Info("grabbed", "title", d.Release.Title, "client", c.Name, "score", d.Score)
-	return g.Store.Q.InsertHistory(ctx, db.InsertHistoryParams{At: at.Format(time.RFC3339), Actor: a.ID, ActorName: a.Name,
+	return g.Store.InsertHistory(ctx, db.InsertHistoryParams{At: at.Format(time.RFC3339), Actor: a.ID, ActorName: a.Name,
 		Action: "release.grabbed", ItemID: store.NullID(d.ItemID()), DataJson: string(data)})
 }
 
@@ -273,7 +273,7 @@ func (j *Queue) fail(ctx context.Context, client download.Client, r db.Download,
 	}
 	failuresTotal.Add(1)
 	data, _ := json.Marshal(map[string]any{"download": r.ID, "release": rel.Title, "message": msg})
-	if err := j.Store.Q.InsertHistory(ctx, db.InsertHistoryParams{At: at, Actor: library.System.ID, Action: "download.failed",
+	if err := j.Store.InsertHistory(ctx, db.InsertHistoryParams{At: at, Actor: library.System.ID, Action: "download.failed",
 		ItemID: r.ItemID, DataJson: string(data)}); err != nil {
 		return err
 	}

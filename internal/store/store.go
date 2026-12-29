@@ -22,6 +22,8 @@ var migrations embed.FS
 type Store struct {
 	DB *sql.DB
 	Q  *db.Queries
+
+	changed changed
 }
 
 // Open opens (creating if needed) the database file and applies pending

@@ -28,11 +28,27 @@ export function onChange(fn: Listener): () => void {
 	return () => listeners.delete(fn);
 }
 
-/** fn at most once per wait, after the first call: a burst (a library import) becomes one reload. */
+/** fn at once, then at most once per wait: a single change shows straight away, a burst (a library
+ * import) becomes a reload every wait, the last one after the burst. */
 export function throttle(fn: () => void, wait = 2000) {
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let again = false;
+	const tick = () => {
+		if (!again) {
+			timer = undefined;
+			return;
+		}
+		again = false;
+		fn();
+		timer = setTimeout(tick, wait);
+	};
 	return () => {
-		timer ??= setTimeout(() => ((timer = undefined), fn()), wait);
+		if (timer) {
+			again = true;
+			return;
+		}
+		fn();
+		timer = setTimeout(tick, wait);
 	};
 }
 

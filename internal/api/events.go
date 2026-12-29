@@ -13,7 +13,8 @@ import (
 
 // Stream timings; tests shorten them.
 var (
-	eventsPoll      = time.Second
+	// rows are sent as soon as they are committed (Store.Notify); this catches a writer that does not notify
+	eventsFallback  = 30 * time.Second
 	eventsKeepAlive = 25 * time.Second
 	// a stream ends after this; the browser reconnects, which checks the session again
 	eventsMaxAge = 10 * time.Minute
@@ -70,8 +71,8 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	} else if !send("retry: 3000\n\n") {
 		return
 	}
-	poll := time.NewTicker(eventsPoll)
-	defer poll.Stop()
+	fallback := time.NewTicker(eventsFallback)
+	defer fallback.Stop()
 	alive := time.NewTicker(eventsKeepAlive)
 	defer alive.Stop()
 	end := time.NewTimer(eventsMaxAge)
@@ -81,6 +82,23 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		stopping = s.Ctx.Done()
 	}
 	for {
+		wake := s.Store.Changed() // before reading: a row committed meanwhile wakes the next round
+		for {
+			rows, err := s.Store.Q.ListHistoryAfter(ctx, db.ListHistoryAfterParams{ID: after, Limit: 200})
+			if err != nil {
+				return
+			}
+			for _, h := range rows {
+				b, _ := json.Marshal(event{h.ID, h.Action, h.ItemID.Int64})
+				if !send("id: %d\nevent: change\ndata: %s\n\n", h.ID, b) {
+					return
+				}
+				after = h.ID
+			}
+			if len(rows) < 200 {
+				break
+			}
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -92,23 +110,8 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			if !send(": keep-alive\n\n") {
 				return
 			}
-		case <-poll.C:
-			for {
-				rows, err := s.Store.Q.ListHistoryAfter(ctx, db.ListHistoryAfterParams{ID: after, Limit: 200})
-				if err != nil {
-					return
-				}
-				for _, h := range rows {
-					b, _ := json.Marshal(event{h.ID, h.Action, h.ItemID.Int64})
-					if !send("id: %d\nevent: change\ndata: %s\n\n", h.ID, b) {
-						return
-					}
-					after = h.ID
-				}
-				if len(rows) < 200 {
-					break
-				}
-			}
+		case <-wake:
+		case <-fallback.C:
 		}
 	}
 }

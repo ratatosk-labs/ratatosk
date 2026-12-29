@@ -28,7 +28,7 @@ func (e *env) changes(after string) changesPageBody {
 func (e *env) historyRow(action string, item int64, data map[string]any) {
 	e.t.Helper()
 	b, _ := json.Marshal(data)
-	if err := e.st.Q.InsertHistory(e.ctx, db.InsertHistoryParams{At: "2026-12-28T00:00:00Z", Actor: "system", Action: action,
+	if err := e.st.InsertHistory(e.ctx, db.InsertHistoryParams{At: "2026-12-28T00:00:00Z", Actor: "system", Action: action,
 		ItemID: sql.NullInt64{Int64: item, Valid: item != 0}, DataJson: string(b)}); err != nil {
 		e.t.Fatal(err)
 	}

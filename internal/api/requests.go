@@ -511,7 +511,7 @@ func apiKeyErr(err error) error {
 
 func (s *Server) keyHistory(ctx context.Context, u auth.User, action, name string) error {
 	body, _ := json.Marshal(map[string]string{"name": name})
-	return s.Store.Q.InsertHistory(ctx, db.InsertHistoryParams{At: time.Now().UTC().Format(time.RFC3339),
+	return s.Store.InsertHistory(ctx, db.InsertHistoryParams{At: time.Now().UTC().Format(time.RFC3339),
 		Actor: u.Sub, ActorName: u.Name, Action: action, DataJson: string(body)})
 }
 

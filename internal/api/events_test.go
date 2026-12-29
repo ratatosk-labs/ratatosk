@@ -58,8 +58,8 @@ func next(t *testing.T, ch <-chan [2]string) [2]string {
 }
 
 func TestEvents(t *testing.T) {
-	eventsPoll = 10 * time.Millisecond
-	t.Cleanup(func() { eventsPoll = time.Second })
+	eventsFallback = time.Hour // rows must arrive because they were committed, not by polling
+	t.Cleanup(func() { eventsFallback = 30 * time.Second })
 	e := newEnv(t)
 	if code := e.do("app", "GET", "/api/events", nil, nil); code != 403 {
 		t.Errorf("API key: %d", code)

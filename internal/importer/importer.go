@@ -403,7 +403,7 @@ func (im *Importer) place(ctx context.Context, cfg *config.Config, a library.Act
 		action, data["download"] = "download.imported", dlID
 	}
 	body, _ := json.Marshal(data)
-	return im.Store.Q.InsertHistory(ctx, db.InsertHistoryParams{At: im.now().Format(time.RFC3339), Actor: a.ID, ActorName: a.Name,
+	return im.Store.InsertHistory(ctx, db.InsertHistoryParams{At: im.now().Format(time.RFC3339), Actor: a.ID, ActorName: a.Name,
 		Action: action, ItemID: sql.NullInt64{Int64: itemID, Valid: true}, FileID: sql.NullInt64{Int64: fileID, Valid: true},
 		DataJson: string(body)})
 }

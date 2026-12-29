@@ -415,7 +415,7 @@ func (m *Manager) moveItems(ctx context.Context, a library.Actor, from, to strin
 	if _, err := tx.ExecContext(ctx, `UPDATE items SET profile = ? WHERE profile = ?`, to, from); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return m.Store.Commit(tx)
 }
 
 // ItemCounts counts the items on each profile.
@@ -517,7 +517,7 @@ func (m *Manager) save(ctx context.Context, sels []Selection, a library.Actor, a
 	}); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return m.Store.Commit(tx)
 }
 
 // Check is the daily job: it reads the repository's current commit and

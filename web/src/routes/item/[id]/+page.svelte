@@ -116,7 +116,8 @@
 		api<unknown[]>('GET', `/items/${forId}/rename`, undefined, { quiet: true })
 			.then((p) => forId === id && (renameCount = p?.length ?? 0))
 			.catch(() => {});
-	const load = () => api<ItemDetail>('GET', '/items/' + id).then((v) => (show(v), countRenames(v.id)));
+	const load = (quiet = false) =>
+		api<ItemDetail>('GET', '/items/' + id, undefined, { quiet }).then((v) => (show(v), countRenames(v.id)));
 	$effect(() => {
 		load();
 		loadConfig();
@@ -167,7 +168,8 @@
 	const headerClick = (e: MouseEvent, n: number) => !(e.target as HTMLElement).closest('button, a, input') && fold(n);
 	const reload = () => (load(), historyKey++);
 	// live: this item's history rows (an import, rename or delete elsewhere) reload it; deleted, the page leaves
-	const reloadSoon = throttle(() => reload(), 1000);
+	// quiet: a background reload that fails (the item just went) shows no error
+	const reloadSoon = throttle(() => (load(true).catch(() => {}), historyKey++), 1000);
 	$effect(() => {
 		const at = id;
 		return onChange((c) => {

@@ -52,7 +52,7 @@ func (s *Service) tx(ctx context.Context, fn func(q *db.Queries) error) error {
 	if err := fn(s.Store.Q.WithTx(t)); err != nil {
 		return err
 	}
-	return t.Commit()
+	return s.Store.Commit(t)
 }
 
 func (s *Service) history(ctx context.Context, q *db.Queries, a Actor, action string, itemID, episodeID, fileID int64, data any) error {

@@ -301,7 +301,7 @@ func (m *Manager) tx(ctx context.Context, a library.Actor, action, name string, 
 		Actor: a.ID, ActorName: a.Name, Action: action, DataJson: string(body)}); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return m.Store.Commit(tx)
 }
 
 // Test sends a Test event to a URL, or to a stored webhook's when raw is "".
@@ -349,18 +349,22 @@ func (m *Manager) post(ctx context.Context, raw string, body any) error {
 	return nil
 }
 
-// Run delivers new history rows to the webhooks every few seconds until ctx ends.
+// Run delivers new history rows to the webhooks as they are committed until ctx ends. The
+// ticker retries deliveries whose backoff has ended.
 func (m *Manager) Run(ctx context.Context) {
 	t := time.NewTicker(5 * time.Second)
 	defer t.Stop()
+	wake := m.Store.Changed()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if err := m.Deliver(ctx); err != nil && ctx.Err() == nil {
-				slog.Warn("webhooks", "err", err)
-			}
+		case <-wake:
+		}
+		wake = m.Store.Changed() // before delivering: a row committed meanwhile runs it again
+		if err := m.Deliver(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("webhooks", "err", err)
 		}
 	}
 }
