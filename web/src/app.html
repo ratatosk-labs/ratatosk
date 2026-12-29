@@ -13,6 +13,15 @@
 				var t = localStorage.getItem('theme');
 				if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches))
 					document.documentElement.classList.add('dark');
+				// start loading the last known background now, not once the app has started
+				var b = localStorage.getItem('backgroundURL');
+				if (b && b.indexOf('/ui/background?v=') === 0 && localStorage.getItem('background') !== 'off') {
+					var l = document.createElement('link');
+					l.rel = 'preload';
+					l.as = 'image';
+					l.href = b;
+					document.head.appendChild(l);
+				}
 			} catch (e) {}
 		</script>
 		%sveltekit.head%

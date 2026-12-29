@@ -48,15 +48,16 @@
 {/if}
 {#if login}
 	{@render children()}
-{:else if session.user}
-	<!-- the page itself scrolls (not main), so keyboard scrolling and scroll restoration work -->
+{:else}
+	<!-- the page itself scrolls (not main), so keyboard scrolling and scroll restoration work. The frame
+	     is drawn before /me answers, so the background never shows alone while the app loads -->
 	<div class="flex min-h-dvh gap-2 p-2 {backdrop() ? '' : 'bg-canvas'}">
 		<aside
 			class="sticky top-2 hidden h-[calc(100dvh-1rem)] w-60 shrink-0 self-start rounded-xl border border-border p-2 lg:block {backdrop()
 				? 'bg-sidebar/70 backdrop-blur-xl'
 				: 'bg-sidebar'}"
 		>
-			<Sidebar version={session.user.version} />
+			{#if session.user}<Sidebar version={session.user.version} />{/if}
 		</aside>
 		<main
 			class="relative min-w-0 flex-1 overflow-clip rounded-xl border border-border {backdrop()
@@ -83,9 +84,11 @@
 					<Button size="sm" variant="secondary" onclick={moveToTMDB}>Move all to TMDB</Button>
 				</div>
 			{/if}
-			<div class="mx-auto max-w-7xl px-5 py-6 sm:px-8 sm:py-8">{@render children()}</div>
+			{#if session.user}<div class="mx-auto max-w-7xl px-5 py-6 sm:px-8 sm:py-8">{@render children()}</div>{/if}
 		</main>
 	</div>
+{/if}
+{#if !login && session.user}
 	<!-- narrow screens: the sidebar as a drawer from the left, as wide as on desktop (the UI
 	     library's Sheet is a bottom sheet on phones and comes from the right) -->
 	<DialogPrimitive.Root bind:open={ui.nav}>
