@@ -51,7 +51,8 @@ func (s *Server) libraryImport(r *http.Request, u auth.User) (any, error) {
 	// metadata for a big library takes a while: an hour per few hundred folders
 	return s.startFor(u, label, nil, 12*time.Hour, func(ctx context.Context) (string, error) {
 		done, failed := 0, []string{}
-		for _, a := range adds {
+		for i, a := range adds {
+			progress(ctx, i, len(adds))
 			if err := ctx.Err(); err != nil {
 				return fmt.Sprintf("imported %d of %d", done, len(adds)), err
 			}

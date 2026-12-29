@@ -9,6 +9,7 @@
 	import { isAdmin } from '$lib/session.svelte';
 	import { loadItems, itemTitles } from '$lib/items.svelte';
 	import { pollActivity } from '$lib/ui.svelte';
+	import { onChange, isDownload } from '$lib/events.svelte';
 	import Confirm from '$lib/components/Confirm.svelte';
 	import DownloadProgress, { status, byProgress, type QueueEntry } from '$lib/components/DownloadProgress.svelte';
 	import { toast } from 'svelte-sonner';
@@ -53,6 +54,8 @@
 		const t = setInterval(load, 10000);
 		return () => clearInterval(t);
 	});
+	// grabs, imports, failures and removals show at once; the poll above keeps the progress current
+	$effect(() => onChange((c) => (!c || isDownload(c)) && load()));
 
 	// completed downloads ratatosk could not import: retried together
 	const stuck = $derived((rows ?? []).filter((e) => e.state === 'completed' && e.error && !e.error.startsWith('waiting: ')));

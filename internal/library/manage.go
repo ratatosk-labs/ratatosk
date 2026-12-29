@@ -47,6 +47,8 @@ func (s *Service) Delete(ctx context.Context, a Actor, id int64, deleteFiles boo
 		if err := os.RemoveAll(it.Path); err != nil {
 			return err
 		}
+		// the folder is gone: forget the item even when the caller stopped waiting
+		ctx = context.WithoutCancel(ctx)
 	}
 	return s.tx(ctx, func(q *db.Queries) error {
 		if err := q.DeleteItem(ctx, id); err != nil {

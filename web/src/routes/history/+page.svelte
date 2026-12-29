@@ -17,5 +17,5 @@
 	<Input bind:value={action} placeholder="Action (release.grabbed)" class="w-56" />
 </div>
 <div class="mt-6">
-	{#key query}<History {query} items={itemTitles()} />{/key}
+	{#key query}<History {query} items={itemTitles()} live />{/key}
 </div>

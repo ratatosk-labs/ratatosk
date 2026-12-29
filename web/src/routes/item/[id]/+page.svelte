@@ -16,6 +16,7 @@
 	import { startSearch, pollActivity, ui, activity } from '$lib/ui.svelte';
 	import { Spinner } from '@pocket-id/ui/spinner';
 	import { invalidateItems, itemList } from '$lib/items.svelte';
+	import { onChange, throttle } from '$lib/events.svelte';
 	import MediaSearch from '$lib/components/MediaSearch.svelte';
 	import { isAdmin, searching } from '$lib/session.svelte';
 	import { loadConfig, profiles } from '$lib/config.svelte';
@@ -165,6 +166,16 @@
 	// a click on the season header folds it, unless it hit one of its controls
 	const headerClick = (e: MouseEvent, n: number) => !(e.target as HTMLElement).closest('button, a, input') && fold(n);
 	const reload = () => (load(), historyKey++);
+	// live: this item's history rows (an import, rename or delete elsewhere) reload it; deleted, the page leaves
+	const reloadSoon = throttle(() => reload(), 1000);
+	$effect(() => {
+		const at = id;
+		return onChange((c) => {
+			if (c && c.itemId !== at) return;
+			if (c?.action.endsWith('.deleted') && item?.id === at) goto(libraries.find((l) => l.kind === kindOf(item!))!.href);
+			else reloadSoon();
+		});
+	});
 	const pick = (epId: number, on: boolean) => (picked = on ? [...picked, epId] : picked.filter((x) => x !== epId));
 	// a season's checkbox picks all its episodes, or none when all are picked
 	const pickSeason = (eps: Episode[], on: boolean) => {

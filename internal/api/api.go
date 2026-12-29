@@ -131,6 +131,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	view("GET /api/status", s.status)
 	view("GET /api/indexers", s.indexers)
 	view("GET /api/activity", s.activity)
+	mux.HandleFunc("GET /api/events", s.events)
 
 	admin("GET /api/lookup", s.lookup)
 	admin("POST /api/items", s.addItem)

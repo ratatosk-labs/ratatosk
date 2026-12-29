@@ -108,7 +108,7 @@
 					{:else}<IconCheck class="mt-0.5 size-3 shrink-0 text-fg-muted" />{/if}
 					<div class="min-w-0 flex-1">
 						<div class="truncate">{t.label}</div>
-						<div class="truncate text-fg-muted">{t.finished ? t.error || t.result : 'started ' + ago(t.started)} · {t.by}</div>
+						<div class="truncate text-fg-muted">{t.finished ? t.error || t.result : (t.total ? `${t.done ?? 0}/${t.total} · ` : '') + 'started ' + ago(t.started)} · {t.by}</div>
 					</div>
 					{#if t.finished && t.target && isAdmin()}
 						<button class="shrink-0 text-fg-muted hover:text-fg hover:underline" onclick={() => ((activityOpen = false), showResults(t))}>Results</button>

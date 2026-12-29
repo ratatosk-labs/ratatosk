@@ -1,6 +1,7 @@
 import { api, libraries, type User } from './api';
 import { pollActivity } from './ui.svelte';
 import { loadSearches } from './searches.svelte';
+import { startEvents } from './events.svelte';
 
 export const session = $state<{ user: User | null; background: string; hideBackground: boolean }>({
 	user: null,
@@ -34,6 +35,7 @@ export const isAdmin = () => session.user?.role === 'admin';
 export async function startSession() {
 	session.user = await api<User>('GET', '/me');
 	pollActivity();
+	startEvents();
 	if (isAdmin()) loadSearches();
 }
 

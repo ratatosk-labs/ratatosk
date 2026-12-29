@@ -804,7 +804,12 @@ func TestBulkDelete(t *testing.T) {
 	if code := e.do("admin", "POST", "/api/items/bulk", map[string]any{"ids": []int64{id}, "delete": true, "search": true}, nil); code != 400 {
 		t.Errorf("delete combined with other changes: %d", code)
 	}
-	e.ok("POST", "/api/items/bulk", map[string]any{"ids": []int64{id, movie.ID}, "delete": true, "deleteFiles": true}, nil)
+	// a task; an id deleted already (a stale selection in the UI) is skipped, not an error
+	var started TaskStarted
+	e.ok("POST", "/api/items/bulk", map[string]any{"ids": []int64{id, 424242, movie.ID}, "delete": true, "deleteFiles": true}, &started)
+	if tk := e.waitTask(started.Task.ID); tk.Error != "" || tk.Result != "deleted 2 items, 1 already gone" || tk.Done != 3 || tk.Total != 3 {
+		t.Errorf("task %+v", tk)
+	}
 	var items []item
 	e.ok("GET", "/api/items", nil, &items)
 	if len(items) != 0 {

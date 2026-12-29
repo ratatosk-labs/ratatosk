@@ -20,6 +20,7 @@
 	import Poster from './Poster.svelte';
 	import Confirm from './Confirm.svelte';
 	import { portal } from '$lib/portal';
+	import { toast } from 'svelte-sonner';
 	import { Label } from '@pocket-id/ui/label';
 	import IconAdd from '~icons/solar/add-circle-linear';
 	import IconGrid from '~icons/solar/widget-4-linear';
@@ -90,8 +91,25 @@
 	const dot = { success: 'bg-success-solid', warning: 'bg-warning-solid', muted: 'bg-fg-subtle' };
 	const tone = (i: Item) => (!i.monitored ? 'muted' : missing(i) ? 'warning' : 'success');
 
+	// an item deleted meanwhile (here or elsewhere) leaves the selection, so a bulk action never names it
+	$effect(() => {
+		if (!items) return;
+		const kept = selected.filter((id) => items.some((i) => i.id === id));
+		if (kept.length !== selected.length) selected = kept;
+	});
+
 	async function bulk(body: Record<string, unknown>, done: string) {
 		const ids = selected;
+		if (body.delete) {
+			// a task: folders on a share take seconds each; the list drops each item as it goes
+			const r = await api<{ task: Task }>('POST', '/items/bulk', { ids, ...body }).catch(() => null);
+			if (r) {
+				selected = [];
+				toast.info(r.task.label + ' started');
+				watchTask(r.task);
+			}
+			return;
+		}
 		const run = () => api('POST', '/items/bulk', { ids, ...body });
 		// monitoring and profile changes can be undone: each item gets its own value back
 		const key = 'monitored' in body ? 'monitored' : 'profile' in body ? 'profile' : null;

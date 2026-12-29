@@ -1,4 +1,5 @@
 import { api, type Item } from './api';
+import { onChange, throttle } from './events.svelte';
 
 const state = $state<{ all: Item[]; loaded: boolean }>({ all: [], loaded: false });
 let pending: Promise<void> | null = null;
@@ -22,6 +23,9 @@ export function loadItems(force = false): Promise<void> {
 	return pending ?? Promise.resolve();
 }
 export const invalidateItems = () => loadItems(true);
+// the list follows the history: an import, delete, move or rename elsewhere shows without a reload
+const reloadSoon = throttle(() => state.loaded && loadItems(true));
+onChange((c) => (!c || c.itemId) && reloadSoon());
 export const itemList = () => state.all;
 export const itemsLoaded = () => state.loaded;
 export const itemTitles = () => Object.fromEntries(state.all.map((i) => [i.id, i.title])) as Record<number, string>;

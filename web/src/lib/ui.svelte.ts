@@ -20,7 +20,7 @@ export const ui = $state<{
 	library: null // the library of the item page shown
 });
 
-export type Task = { id: number; label: string; by: string; started: string; finished?: string; result?: string; error?: string; target?: Target };
+export type Task = { id: number; label: string; by: string; started: string; finished?: string; result?: string; error?: string; target?: Target; done?: number; total?: number };
 
 /** Opens a search task's results: an interactive search, answered from the release cache. */
 export const showResults = (t: Task) => t.target && interactive(t.target);

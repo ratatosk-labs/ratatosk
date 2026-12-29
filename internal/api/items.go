@@ -3,6 +3,7 @@ package api
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -581,12 +582,37 @@ func (s *Server) bulk(r *http.Request, u auth.User) (any, error) {
 		if req.Search || req.Rename || req.Monitored != nil || req.Profile != nil || req.SeriesType != nil {
 			return nil, bad("delete cannot be combined with other changes")
 		}
-		for _, id := range req.IDs {
-			if err := s.Lib.Delete(r.Context(), actor(u), id, req.DeleteFiles); err != nil {
-				return nil, fmt.Errorf("item %d: %w", id, err)
-			}
+		// a task: removing folders on a network share takes seconds each, longer than a request should wait
+		ids, files := req.IDs, req.DeleteFiles
+		label := fmt.Sprintf("Delete %d item%s", len(ids), plural(len(ids)))
+		if files {
+			label += " and their folders"
 		}
-		return nil, nil
+		return TaskStarted{s.startFor(u, label, nil, time.Hour, func(ctx context.Context) (string, error) {
+			n, gone := 0, 0
+			var errs []error
+			progress(ctx, 0, len(ids))
+			for i, id := range ids {
+				if ctx.Err() != nil {
+					errs = append(errs, ctx.Err())
+					break
+				}
+				switch err := s.Lib.Delete(ctx, actor(u), id, files); {
+				case errors.Is(err, sql.ErrNoRows):
+					gone++ // deleted already (a stale selection)
+				case err != nil:
+					errs = append(errs, fmt.Errorf("item %d: %w", id, err))
+				default:
+					n++
+				}
+				progress(ctx, i+1, len(ids))
+			}
+			msg := fmt.Sprintf("deleted %d item%s", n, plural(n))
+			if gone > 0 {
+				msg += fmt.Sprintf(", %d already gone", gone)
+			}
+			return msg, errors.Join(errs...)
+		})}, nil
 	}
 	for _, id := range req.IDs {
 		if req.Monitored != nil || req.Profile != nil || req.SeriesType != nil {
@@ -605,12 +631,14 @@ func (s *Server) bulk(r *http.Request, u auth.User) (any, error) {
 	return TaskStarted{s.start(u, fmt.Sprintf("Rename files of %d item%s", len(ids), plural(len(ids))), nil, func(ctx context.Context) (string, error) {
 		n := 0
 		var errs []error
-		for _, id := range ids {
+		progress(ctx, 0, len(ids))
+		for i, id := range ids {
 			k, err := s.renameFiles(ctx, u, id, nil)
 			n += k
 			if err != nil {
 				errs = append(errs, fmt.Errorf("item %d: %w", id, err))
 			}
+			progress(ctx, i+1, len(ids))
 		}
 		return fmt.Sprintf("renamed %d file%s", n, plural(n)), errors.Join(errs...)
 	})}, nil
@@ -740,7 +768,8 @@ func (s *Server) scanAll(ctx context.Context, u auth.User) (library.ScanResult, 
 		return total, err
 	}
 	skipped := map[string]int{} // reason: items
-	for _, it := range items {
+	for i, it := range items {
+		progress(ctx, i, len(items))
 		res, err := s.Lib.Scan(ctx, actor(u), it.ID)
 		if err != nil {
 			return total, fmt.Errorf("%s: %w", it.Title, err)

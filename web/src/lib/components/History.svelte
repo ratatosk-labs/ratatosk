@@ -2,9 +2,10 @@
 	import * as Table from '@pocket-id/ui/table';
 	import { Button } from '@pocket-id/ui/button';
 	import { api, ago } from '$lib/api';
+	import { onChange, throttle } from '$lib/events.svelte';
 
 	type Entry = { id: number; at: string; actor: string; actorName?: string; action: string; itemId?: number; data: Record<string, unknown> };
-	let { query = '', items = {} }: { query?: string; items?: Record<number, string> } = $props();
+	let { query = '', items = {}, live = false }: { query?: string; items?: Record<number, string>; live?: boolean } = $props();
 
 	let rows = $state<Entry[]>([]);
 	let more = $state(false);
@@ -17,6 +18,9 @@
 	$effect(() => {
 		load();
 	});
+	// live (the History page): new rows show at the top, unless older pages are open
+	const reloadSoon = throttle(() => rows.length <= 50 && load(), 1000);
+	$effect(() => (live ? onChange(reloadSoon) : undefined));
 
 	// readable names for the actions; the raw name (used by the action filter) is the tooltip
 	const labels: Record<string, string> = {

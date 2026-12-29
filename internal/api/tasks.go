@@ -23,6 +23,18 @@ type Task struct {
 	Finished *time.Time        `json:"finished,omitempty"`
 	Result   string            `json:"result,omitempty"`
 	Error    string            `json:"error,omitempty"`
+	// Done of Total: a task over several items reports how far it is (0 of 0: not counted)
+	Done  int `json:"done,omitempty"`
+	Total int `json:"total,omitempty"`
+}
+
+type progressKey struct{}
+
+// progress reports a task's count of items done; outside a task it does nothing.
+func progress(ctx context.Context, done, total int) {
+	if f, ok := ctx.Value(progressKey{}).(func(int, int)); ok {
+		f(done, total)
+	}
 }
 
 type tasks struct {
@@ -54,6 +66,11 @@ func (s *Server) startFor(u auth.User, label string, target *scheduler.Target, l
 	go func() {
 		ctx, cancel := context.WithTimeout(base, limit)
 		defer cancel()
+		ctx = context.WithValue(ctx, progressKey{}, func(done, total int) {
+			s.tasks.mu.Lock()
+			t.Done, t.Total = done, total
+			s.tasks.mu.Unlock()
+		})
 		var res string
 		err := scheduler.Safely(func() (err error) { res, err = fn(ctx); return err })
 		s.recountUnknown() // a task may have added, moved or found files
