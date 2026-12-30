@@ -175,7 +175,7 @@ func (j *Queue) setState(ctx context.Context, r db.Download, state, msg string) 
 		return nil
 	}
 	if msg != r.Error && msg != "" {
-		slog.Warn("download", "id", r.ID, "state", state, "msg", msg)
+		slog.Warn("download", "id", r.ID, "state", state, "status", msg)
 	}
 	return j.Store.Q.SetDownloadState(ctx, db.SetDownloadStateParams{ID: r.ID, State: state, Error: msg})
 }
