@@ -37,6 +37,7 @@ export type Item = {
 	size: number;
 	hasFile: boolean;
 	fileCount: number;
+	outside?: boolean; // its folder is outside the library roots: left alone until it is in one again
 };
 
 export type Episode = {

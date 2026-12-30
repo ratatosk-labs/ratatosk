@@ -139,6 +139,9 @@ func (s *Service) DeleteFile(ctx context.Context, a Actor, fileID int64) error {
 	if err != nil {
 		return err
 	}
+	if err := s.inside(it); err != nil {
+		return err
+	}
 	if err := removeVideo(filepath.Join(it.Path, f.RelPath)); err != nil {
 		return err
 	}
@@ -158,6 +161,9 @@ func (s *Service) Reassign(ctx context.Context, a Actor, fileID, itemID int64, n
 	}
 	to, err := s.Store.Q.GetItem(ctx, itemID)
 	if err != nil {
+		return err
+	}
+	if err := cmp.Or(s.inside(from), s.inside(to)); err != nil {
 		return err
 	}
 	if to.Kind == "series" {
@@ -250,6 +256,9 @@ func (s *Service) RenameFile(ctx context.Context, a Actor, fileID int64, rel str
 	if err != nil {
 		return err
 	}
+	if err := s.inside(it); err != nil {
+		return err
+	}
 	src, dst := filepath.Join(it.Path, f.RelPath), filepath.Join(it.Path, rel)
 	if _, err := os.Stat(dst); err == nil {
 		return fmt.Errorf("%s already exists", dst)
@@ -338,6 +347,9 @@ func (s *Service) Move(ctx context.Context, a Actor, id int64, newPath, seriesTy
 	if err != nil {
 		return err
 	}
+	if err := s.inside(it); err != nil {
+		return err
+	}
 	if newPath != it.Path {
 		if _, err := os.Stat(newPath); err == nil {
 			return fmt.Errorf("%s already exists", newPath)
@@ -409,32 +421,4 @@ func (s *Service) FixProfiles(ctx context.Context, cfg *config.Config) (moved in
 		moved++
 	}
 	return moved, stranded, nil
-}
-
-// PruneRoots removes the items whose folder is not inside a library root of
-// the config: a root taken out of the config takes its items with it. Only
-// the database changes; nothing outside the roots is touched. It runs at
-// startup and after each config reload.
-func (s *Service) PruneRoots(ctx context.Context, cfg *config.Config) (removed []string, err error) {
-	items, err := s.Store.Q.ListAllItems(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, it := range items {
-		if cfg.InRoot(it.Path) {
-			continue
-		}
-		err := s.tx(ctx, func(q *db.Queries) error {
-			if err := q.DeleteItem(ctx, it.ID); err != nil {
-				return err
-			}
-			return s.history(ctx, q, System, it.Kind+".deleted", it.ID, 0, 0, map[string]any{
-				"title": it.Title, "path": it.Path, "reason": "not inside a library root"})
-		})
-		if err != nil {
-			return removed, err
-		}
-		removed = append(removed, it.Path)
-	}
-	return removed, nil
 }

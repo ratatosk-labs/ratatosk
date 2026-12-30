@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"ratatosk/internal/scene"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,6 +21,8 @@ type Library struct {
 	Scenes *scene.Scenes
 	Grabs  []Grab // recent grabs (downloads), newest last
 	Blocks []Block
+	// Outside holds the items DropOutside left out.
+	Outside map[int64]bool
 }
 
 type Series struct {
@@ -120,6 +123,21 @@ type grabInfo struct {
 	Languages    []string      `json:"languages"`
 	Group        string        `json:"group"`
 	ReleaseTitle string        `json:"releaseTitle"`
+}
+
+// DropOutside leaves out the items whose folder outside says is outside the
+// library roots: nothing is decided, searched or grabbed for them.
+func (l *Library) DropOutside(outside func(path string) bool) {
+	if outside == nil {
+		return
+	}
+	l.Outside = map[int64]bool{}
+	drop := func(id int64, path string) bool {
+		l.Outside[id] = outside(path)
+		return l.Outside[id]
+	}
+	l.Series = slices.DeleteFunc(l.Series, func(s *Series) bool { return drop(s.ID, s.Path) })
+	l.Movies = slices.DeleteFunc(l.Movies, func(m *Movie) bool { return drop(m.ID, m.Path) })
 }
 
 func ts(s string) time.Time {

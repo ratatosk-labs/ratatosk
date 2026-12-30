@@ -62,14 +62,16 @@ type item struct {
 	Size          int64               `json:"size"`
 	HasFile       bool                `json:"hasFile"`
 	FileCount     int                 `json:"fileCount"`
+	Outside       bool                `json:"outside,omitempty"` // its folder is outside the library roots
 }
 
-func toItem(it db.Item) item {
+func (s *Server) toItem(it db.Item) item {
 	v := item{ID: it.ID, Kind: it.Kind, SeriesType: it.SeriesType.String, Title: it.Title, SortTitle: it.SortTitle,
 		Year: it.Year.Int64, Status: it.Status, Monitored: it.Monitored, Profile: it.Profile, Path: it.Path,
 		TvdbID: it.TvdbID.Int64, TmdbID: it.TmdbID.Int64, ImdbID: it.ImdbID.String, AddedAt: it.AddedAt,
 		Provider: it.Provider, Group: it.EpisodeGroup, TvdbNumbering: it.TvdbNumbering, OrderCheck: library.ParseOrderCheck(it.OrderCheck, it.OrderDismissed)}
 	json.Unmarshal([]byte(it.MetadataJson), &v.Meta)
+	v.Outside = s.Lib.Outside(it.Path)
 	return v
 }
 
@@ -95,7 +97,7 @@ func (s *Server) listItems(r *http.Request, _ auth.User) (any, error) {
 		if kind != "" && it.Kind != kind {
 			continue
 		}
-		v := toItem(it)
+		v := s.toItem(it)
 		byID[it.ID] = &v
 		out = append(out, &v)
 	}
@@ -178,7 +180,7 @@ func (s *Server) getItem(r *http.Request, _ auth.User) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := itemDetail{item: toItem(it), Files: []file{}}
+	d := itemDetail{item: s.toItem(it), Files: []file{}}
 	files, err := s.Store.Q.ListFiles(ctx, id)
 	if err != nil {
 		return nil, err
@@ -254,7 +256,8 @@ type lookupResult struct {
 	Anime     bool   `json:"anime,omitempty"`    // TVDB genre "Anime", or Japanese animation on TMDB
 	Provider  string `json:"provider,omitempty"` // series: where the result comes from
 	LibraryID int64  `json:"libraryId,omitempty"`
-	Queued    int    `json:"queued,omitempty"` // its downloads in the queue
+	Outside   bool   `json:"outside,omitempty"` // the library item is outside the roots: Library import may take a folder for it
+	Queued    int    `json:"queued,omitempty"`  // its downloads in the queue
 }
 
 // lookup searches metadata by title, or by id with "tvdb:N" / "tmdb:N"; series
@@ -283,7 +286,7 @@ func (s *Server) lookup(r *http.Request, _ auth.User) (any, error) {
 		for _, m := range ms {
 			v := lookupResult{Kind: "movie", TmdbID: m.TmdbID, Title: m.Title, Year: m.Year, Overview: m.Overview, Poster: m.Poster, Status: m.Status}
 			if it, err := s.Store.Q.GetMovieByTmdb(ctx, store.NullInt(m.TmdbID)); err == nil {
-				v.LibraryID, v.Queued = it.ID, queued[it.ID]
+				v.LibraryID, v.Outside, v.Queued = it.ID, s.Lib.Outside(it.Path), queued[it.ID]
 			}
 			out = append(out, v)
 		}
@@ -301,7 +304,7 @@ func (s *Server) lookup(r *http.Request, _ auth.User) (any, error) {
 		v := lookupResult{Kind: "series", TvdbID: m.TvdbID, TmdbID: m.TmdbID, Title: m.Title, Year: m.Year, Overview: m.Overview,
 			Poster: m.Poster, Status: m.Status, Network: m.Network, Anime: m.Anime(), Provider: provider}
 		if it, ok := s.seriesInLibrary(ctx, m); ok {
-			v.LibraryID, v.Queued = it.ID, queued[it.ID]
+			v.LibraryID, v.Outside, v.Queued = it.ID, s.Lib.Outside(it.Path), queued[it.ID]
 		}
 		out = append(out, v)
 	}

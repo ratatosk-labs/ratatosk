@@ -90,6 +90,9 @@ func (s *Service) failFile(ctx context.Context, a Actor, f db.File, block bool) 
 	if err != nil {
 		return "", 0, nil, err
 	}
+	if err := s.inside(it); err != nil {
+		return "", 0, nil, err
+	}
 	if err := removeVideo(filepath.Join(it.Path, f.RelPath)); err != nil {
 		return "", 0, nil, err
 	}

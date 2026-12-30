@@ -40,8 +40,9 @@
 
 	const name = (p: string) => p.split('/').pop() ?? p;
 	const label = (k: Kind) => libraries.find((l) => l.kind === k)!.label;
-	// identified: by the ids in its name, or by the admin; its match found and not in the library yet
-	const ready = (r: Row) => !!r.match && !r.match.libraryId;
+	// identified: by the ids in its name, or by the admin; its match found and not in the library yet,
+	// or in it but outside the roots: importing gives that item this folder
+	const ready = (r: Row) => !!r.match && (!r.match.libraryId || !!r.match.outside);
 	const known = $derived((rows ?? []).filter((r) => r.match || r.looking));
 	const unknown = $derived((rows ?? []).filter((r) => !r.match && !r.looking));
 	const picked = $derived(known.filter((r) => r.on && ready(r)));
@@ -153,7 +154,8 @@
 										<span class="font-medium">{r.match.title}</span>
 										{#if r.match.year}<span class="text-fg-muted">{r.match.year}</span>{/if}
 										{#if r.provider}<Badge variant="muted">identified by you</Badge>{/if}
-										{#if r.match.libraryId}<a class="text-caption text-warning-fg hover:underline" href="/item/{r.match.libraryId}">already in the library</a>{/if}
+										{#if r.match.libraryId && r.match.outside}<a class="text-caption text-fg-muted hover:underline" href="/item/{r.match.libraryId}" title="Importing points that item at this folder; its file records stay">in the library, outside the roots</a>
+										{:else if r.match.libraryId}<a class="text-caption text-warning-fg hover:underline" href="/item/{r.match.libraryId}">already in the library</a>{/if}
 										<button class="text-caption text-fg-muted hover:text-fg hover:underline" onclick={() => identify(r)}>Change…</button>
 									</div>
 								{/if}

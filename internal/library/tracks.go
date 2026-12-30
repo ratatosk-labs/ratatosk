@@ -30,6 +30,9 @@ func (s *Service) ReadTracks(ctx context.Context) (int, error) {
 		if err := ctx.Err(); err != nil {
 			return n, err
 		}
+		if s.Outside(r.Path) {
+			continue
+		}
 		if s.readFileTracks(ctx, r.ID, filepath.Join(r.Path, r.RelPath), r.Problem) == nil && r.TracksJson == "" {
 			n++
 		}
@@ -100,6 +103,10 @@ func (s *Service) ReadSubFiles(ctx context.Context, itemID int64) error {
 		n := 1 // the files of one item are next to each other
 		for n < len(rows) && rows[n].Path == rows[0].Path {
 			n++
+		}
+		if s.Outside(rows[0].Path) {
+			rows = rows[n:]
+			continue
 		}
 		var rels []string
 		for _, r := range rows[:n] {

@@ -39,18 +39,22 @@ func startJobs(ctx context.Context, cur *config.Current, st *store.Store, pm *pr
 			slog.Warn("profiles: items on removed profiles, pick one in the UI (several left for their kind)", "profiles", stranded)
 		}
 	}
-	// the roots are the library: an item outside them leaves it
-	pruneRoots := func(c *config.Config) {
-		removed, err := lib.PruneRoots(ctx, c)
+	// the roots are the library: an item outside them is left alone until its
+	// folder is back inside one
+	relocate := func(c *config.Config) {
+		moved, outside, err := lib.Relocate(ctx, c)
 		if err != nil {
-			slog.Error("library: removing items outside the roots", "err", err)
+			slog.Error("library: relocating items outside the roots", "err", err)
 		}
-		for _, p := range removed {
-			slog.Warn("library: item removed, its folder is not inside a library root", "path", p)
+		for _, m := range moved {
+			slog.Info("library: item found in its library root", "move", m)
+		}
+		if outside > 0 {
+			slog.Warn("library: items outside the library roots, left alone", "items", outside)
 		}
 	}
-	pruneRoots(cur.Get())
-	cur.OnChange(pruneRoots)
+	relocate(cur.Get())
+	cur.OnChange(relocate)
 	fixProfiles(cur.Get())
 	cur.OnChange(fixProfiles)
 	ixc := &indexer.Client{
@@ -62,9 +66,9 @@ func startJobs(ctx context.Context, cur *config.Current, st *store.Store, pm *pr
 	// an indexer added or changed in the config, or given a key on the Status page, is checked at once
 	go ixc.Reloaded(ctx)
 	cur.OnChange(func(*config.Config) { ixc.Reloaded(ctx) })
-	rss := &scheduler.RSS{Store: st, Indexer: ixc, Scenes: meta.scenes, Rules: rules.Load}
+	rss := &scheduler.RSS{Store: st, Indexer: ixc, Scenes: meta.scenes, Rules: rules.Load, Outside: lib.Outside}
 	grabber := &scheduler.Grabber{Store: st, Config: cur.Get, Indexer: ixc, HTTP: client}
-	searcher := &scheduler.Searcher{Store: st, Indexer: rss.Indexer, Scenes: rss.SceneMappings, Rules: rules.Load, Grab: grabber.GrabAs, Ctx: ctx}
+	searcher := &scheduler.Searcher{Store: st, Indexer: rss.Indexer, Scenes: rss.SceneMappings, Rules: rules.Load, Grab: grabber.GrabAs, Outside: lib.Outside, Ctx: ctx}
 	im := &importer.Importer{Store: st, Lib: lib, Config: cur.Get, Rules: rules.Load, Scenes: rss.SceneMappings}
 	srv := &api.Server{Store: st, Lib: lib, Importer: im, Search: searcher, Config: cur.Get, Rules: rules.Load,
 		HTTP: &http.Client{Timeout: 30 * time.Second}, Version: buildVersion(), DataDir: dataDir, Ctx: ctx,

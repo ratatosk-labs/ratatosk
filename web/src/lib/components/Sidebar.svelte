@@ -60,6 +60,9 @@
 						{#if p.href === '/status' && activity.connections}
 							<span class="ml-auto size-1.5 rounded-full {activity.connections === 'down' ? 'bg-danger-solid' : 'bg-warning-solid'}"
 								title={activity.connections === 'down' ? 'A service does not answer' : activity.connections === 'disk' ? 'A disk is running low on space' : activity.connections === 'degraded' ? 'Metadata upstream failing: yggdrasil answers, but TMDB or TheTVDB does not' : 'A service is not set up: its secret is missing'}></span>
+						{:else if p.href === '/status' && activity.outside}
+							<span class="ml-auto size-1.5 rounded-full bg-warning-solid"
+								title="{activity.outside} item{activity.outside === 1 ? ' is' : 's are'} outside the library roots"></span>
 						{:else if p.href === '/status' && activity.groupsBehind}
 							<span class="ml-auto size-1.5 rounded-full bg-warning-solid"
 								title="{activity.groupsBehind} series follow{activity.groupsBehind === 1 ? 's' : ''} an episode order that lacks aired episodes"></span>

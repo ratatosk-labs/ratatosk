@@ -29,8 +29,8 @@ export const showResults = (t: Task) => t.target && interactive(t.target);
 export type QueueSummary = { count: number; attention: number; warnings: number };
 
 // config and connections: admins only; connections 'missing' (a secret is not set), 'degraded' (yggdrasil answers, TMDB or TheTVDB behind it fails), 'down' (a service does not answer) or 'disk' (low on space)
-// tvdbLeft: series still on TheTVDB while it is off (admins); groupsBehind: series whose episode group lacks aired episodes (admins); unknown: entries unknown in the roots (admins)
-type Activity = { tasks: Task[]; jobs: string[]; queue: QueueSummary; config?: string; connections?: '' | 'missing' | 'degraded' | 'down' | 'disk'; tvdbLeft?: number; groupsBehind?: number; unknown?: number };
+// tvdbLeft: series still on TheTVDB while it is off (admins); groupsBehind: series whose episode group lacks aired episodes (admins); outside: items outside the library roots (admins); unknown: entries unknown in the roots (admins)
+type Activity = { tasks: Task[]; jobs: string[]; queue: QueueSummary; config?: string; connections?: '' | 'missing' | 'degraded' | 'down' | 'disk'; tvdbLeft?: number; groupsBehind?: number; outside?: number; unknown?: number };
 
 export const activity = $state<Activity>({
 	tasks: [],
@@ -65,6 +65,7 @@ export async function pollActivity(soon = false) {
 		activity.connections = a.connections;
 		activity.tvdbLeft = a.tvdbLeft;
 		activity.groupsBehind = a.groupsBehind;
+		activity.outside = a.outside;
 		activity.unknown = a.unknown;
 	} catch {
 		/* signed out or offline */

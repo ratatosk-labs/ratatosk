@@ -248,7 +248,7 @@ func writeErr(w http.ResponseWriter, err error) {
 	case errors.As(err, &e):
 	case errors.Is(err, sql.ErrNoRows), errors.Is(err, metadata.ErrNotFound):
 		e = &Error{http.StatusNotFound, "not found"}
-	case errors.Is(err, library.ErrExists), errors.Is(err, library.ErrConflict):
+	case errors.Is(err, library.ErrExists), errors.Is(err, library.ErrConflict), errors.Is(err, library.ErrOutside):
 		e = &Error{http.StatusConflict, err.Error()}
 	case errors.Is(err, profiles.ErrFileManaged), errors.Is(err, secrets.ErrDeclared):
 		e = &Error{http.StatusConflict, err.Error()}

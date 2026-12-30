@@ -126,6 +126,9 @@ func (s *Server) activity(r *http.Request, u auth.User) (any, error) {
 		if res["groupsBehind"], err = s.groupsBehind(r.Context()); err != nil {
 			return nil, err
 		}
+		if res["outside"], err = s.outsideCount(r.Context()); err != nil {
+			return nil, err
+		}
 	}
 	return res, nil
 }

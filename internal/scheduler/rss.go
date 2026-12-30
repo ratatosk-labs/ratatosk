@@ -26,6 +26,7 @@ type RSS struct {
 	Rules   func() *cf.RuleSet
 	Grab    func(ctx context.Context, d *decide.Decision) error
 	Now     func() time.Time
+	Outside func(path string) bool // items outside the library roots are left out
 
 	mu       sync.Mutex
 	scenes   *scene.Scenes
@@ -106,6 +107,7 @@ func (j *RSS) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	lib.DropOutside(j.Outside)
 	eng := &decide.Engine{Lib: lib, Profiles: rules.Profiles, Sizes: rules.Sizes, Now: j.Now}
 	var ds []*decide.Decision
 	for _, r := range releases {

@@ -201,6 +201,18 @@ func (s *Server) dismissOrder(r *http.Request, u auth.User) (any, error) {
 	return nil, nil
 }
 
+// outsideCount counts the items outside the library roots: the Status entry's dot.
+func (s *Server) outsideCount(ctx context.Context) (int, error) {
+	rows, err := s.Store.Q.ListItemPaths(ctx)
+	n := 0
+	for _, row := range rows {
+		if s.Lib.Outside(row.Path) {
+			n++
+		}
+	}
+	return n, err
+}
+
 // groupsBehind counts the series whose episode group lacks aired episodes:
 // the Status entry's dot.
 func (s *Server) groupsBehind(ctx context.Context) (int, error) {

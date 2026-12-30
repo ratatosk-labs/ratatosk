@@ -4,10 +4,10 @@
 	import * as Dialog from '@pocket-id/ui/dialog';
 	import { Button } from '@pocket-id/ui/button';
 	import { Input } from '@pocket-id/ui/input';
-	import { api, act, ago, size, problemWord, ep, type OrderCheck } from '$lib/api';
+	import { api, act, ago, size, problemWord, ep, type OrderCheck, type Item } from '$lib/api';
 	import { isAdmin } from '$lib/session.svelte';
 	import { toast } from 'svelte-sonner';
-	import { pollActivity } from '$lib/ui.svelte';
+	import { pollActivity, activity } from '$lib/ui.svelte';
 	import IconKey from '~icons/solar/key-minimalistic-linear';
 	import IconLock from '~icons/solar/lock-keyhole-linear';
 
@@ -95,12 +95,18 @@
 	// series whose TMDB episode group lacks aired episodes, or that XEM suggests another order for
 	type OrderIssue = OrderCheck & { itemId: number; title: string };
 	let orders = $state<OrderIssue[]>([]);
+	// items whose folder is in no root of the config
+	let outside = $state<Item[]>([]);
 
 	$effect(() => {
 		api<Status>('GET', '/status').then((s) => (status = s));
 		api<Indexer[]>('GET', '/indexers').then((i) => (indexers = i));
 		api<Problem[]>('GET', '/files/problems').then((p) => (problems = p));
 		api<OrderIssue[]>('GET', '/series/order-checks').then((o) => (orders = o));
+	});
+	$effect(() => {
+		if (activity.outside) api<Item[]>('GET', '/items').then((is) => (outside = is.filter((i) => i.outside)));
+		else outside = [];
 	});
 	const never = (t?: string) => !t || t.startsWith('0001');
 
@@ -195,6 +201,28 @@
 					<Table.Cell class="text-fg-muted">{never(j.lastRun) ? 'not yet' : ago(j.lastRun)}</Table.Cell>
 					<Table.Cell class="text-fg-muted">{never(j.lastSuccess) ? '—' : ago(j.lastSuccess)}</Table.Cell>
 					<Table.Cell class="max-w-md truncate text-caption text-danger-fg" title={j.lastError}>{j.lastError ?? ''}</Table.Cell>
+				</Table.Row>
+			{/each}
+		</Table.Body>
+	</Table.Root>
+{/if}
+
+{#if outside.length}
+	<!-- left alone until their folder is in a root again (config, a folder of the same name, or Library import) -->
+	<h2 class="mt-8 mb-2 text-heading font-semibold">Outside the library roots</h2>
+	<p class="mb-2 max-w-3xl text-caption text-fg-muted">
+		Their folders are in no root of the config. They are kept with their file records but not scanned, searched or grabbed. Put the
+		root back in the config, or import the folders again on the Import page; deleting one keeps its files.
+	</p>
+	<Table.Root>
+		<Table.Header>
+			<Table.Row><Table.Head>Item</Table.Head><Table.Head>Folder</Table.Head></Table.Row>
+		</Table.Header>
+		<Table.Body>
+			{#each outside as o (o.id)}
+				<Table.Row>
+					<Table.Cell class="font-medium"><a href="/item/{o.id}" class="hover:underline">{o.title}</a></Table.Cell>
+					<Table.Cell class="max-w-md"><div class="truncate font-mono text-mono-s" title={o.path}>{o.path}</div></Table.Cell>
 				</Table.Row>
 			{/each}
 		</Table.Body>

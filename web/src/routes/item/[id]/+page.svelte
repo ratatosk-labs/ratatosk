@@ -30,6 +30,8 @@
 	import LangPick from '$lib/components/LangPick.svelte';
 	import SourceDialog from '$lib/components/SourceDialog.svelte';
 	import OrderAlerts from '$lib/components/OrderAlerts.svelte';
+	import * as Alert from '@pocket-id/ui/alert';
+	import IconWarning from '~icons/solar/danger-triangle-linear';
 	import DownloadProgress, { status, amounts, type QueueEntry } from '$lib/components/DownloadProgress.svelte';
 	import IconSearch from '~icons/solar/magnifer-linear';
 	import IconUser from '~icons/solar/user-hand-up-linear';
@@ -322,6 +324,19 @@
 				<p class="mt-1 text-caption text-fg-muted">
 					Cinema {date(it.releaseDates.cinema)} · Digital {date(it.releaseDates.digital)} · Physical {date(it.releaseDates.physical)}
 				</p>
+			{/if}
+			{#if it.outside}
+				<Alert.Root variant="warning" class="mt-4 max-w-3xl">
+					<IconWarning />
+					<Alert.Title>Outside the library roots</Alert.Title>
+					<Alert.Description>
+						<p class="text-caption">
+							Its folder is in no root of the config, so it is left alone: not scanned, searched or grabbed, and its files are not
+							renamed or deleted. Its records are kept. It clears when the config puts the folder in a root again, when its library's
+							root holds a folder of the same name, or when its folder is imported on the Import page.
+						</p>
+					</Alert.Description>
+				</Alert.Root>
 			{/if}
 			{#if it.kind === 'series'}<OrderAlerts item={it} onopen={(g) => ((sourceGroup = g), (sourcing = true))} onchanged={reload} />{/if}
 

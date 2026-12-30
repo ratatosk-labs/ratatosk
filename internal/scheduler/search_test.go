@@ -291,6 +291,23 @@ func TestAutomaticAndWanted(t *testing.T) {
 	}
 }
 
+// Nothing is searched for an item outside the library roots: not by an
+// admin, not by the wanted job.
+func TestNoSearchOutsideRoots(t *testing.T) {
+	ctx := context.Background()
+	s, _, queries, grabbed := searchSetup(t, "The.Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-NTb")
+	s.Outside = func(string) bool { return true }
+	if _, err := s.Automatic(ctx, Target{ItemID: 1, EpisodeID: 1}, library.Actor{ID: "admin"}); err == nil || !strings.Contains(err.Error(), "outside the library roots") {
+		t.Errorf("automatic: %v", err)
+	}
+	if err := s.Wanted(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(*queries) != 0 || len(*grabbed) != 0 {
+		t.Errorf("queries %v grabbed %v", *queries, *grabbed)
+	}
+}
+
 // A long search decides against the library as it was when it started; a
 // grab another search made meanwhile must still count as queued when it grabs
 // (else the same NZB is sent twice and the client's rejection makes the next

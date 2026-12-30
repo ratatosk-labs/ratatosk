@@ -129,9 +129,15 @@ func (im *Importer) Import(ctx context.Context, dl db.Download, dir string) (Out
 	if profile == nil {
 		return out, fmt.Errorf("profile %q is not configured", profileName)
 	}
-	kind := "series"
+	kind, path := "series", ""
 	if movie != nil {
-		kind = "movie"
+		kind, path = "movie", movie.Path
+	} else {
+		path = series.Path
+	}
+	if im.Lib.Outside(path) { // clears when the config or Library import puts it back
+		out.Rejected, out.Temporary = append(out.Rejected, path+" is outside the library roots"), true
+		return out, nil
 	}
 
 	cands, err := videoFiles(kind, dir)

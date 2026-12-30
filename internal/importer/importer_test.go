@@ -294,6 +294,29 @@ func TestImportWaitsForUnpackAndTitle(t *testing.T) {
 	}
 }
 
+// A download for an item outside the library roots waits: nothing is
+// written there, and it imports once the item's folder is in a root again.
+func TestImportWaitsOutsideRoots(t *testing.T) {
+	e := newEnv(t)
+	e.lib.Roots = func() []string { r := e.cfg.Paths.Roots; return []string{r.Series, r.Movie} }
+	series := e.cfg.Paths.Roots.Series
+	e.cfg.Paths.Roots.Series = filepath.Join(filepath.Dir(series), "shows")
+	title := "The.Show.S01E02.1080p.WEB-DL.DDP5.1.H.264-NTb"
+	dl := e.grab(title, e.series, web, "1x2")
+	dir := e.write(title, map[string]int{title + ".mkv": 100})
+	out, err := e.im.Import(e.ctx, dl, dir)
+	if err != nil || !out.Temporary || len(out.Imported) != 0 || len(out.Rejected) != 1 || !strings.Contains(out.Rejected[0], "outside the library roots") {
+		t.Errorf("outside: %+v %v", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(series, "The Show (2024)")); err == nil {
+		t.Error("wrote outside the roots")
+	}
+	e.cfg.Paths.Roots.Series = series
+	if out, err := e.im.Import(e.ctx, dl, dir); err != nil || len(out.Imported) != 1 {
+		t.Errorf("back inside: %+v %v", out, err)
+	}
+}
+
 func TestImportMovieCopy(t *testing.T) {
 	e := newEnv(t)
 	e.cfg.Import.Mode = "copy"

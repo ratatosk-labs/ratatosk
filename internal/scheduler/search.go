@@ -35,7 +35,8 @@ type Searcher struct {
 	Rules     func() *cf.RuleSet
 	Grab      func(ctx context.Context, d *decide.Decision, a library.Actor) error
 	Now       func() time.Time
-	MaxPerRun int // wanted job: searches per run (default 50)
+	Outside   func(path string) bool // items outside the library roots are left out
+	MaxPerRun int                    // wanted job: searches per run (default 50)
 	// Ctx ends when ratatosk shuts down; interactive searches stop with it.
 	Ctx context.Context
 
@@ -82,6 +83,7 @@ func (s *Searcher) engine(ctx context.Context) (*decide.Engine, error) {
 	if err != nil {
 		return nil, err
 	}
+	lib.DropOutside(s.Outside)
 	return &decide.Engine{Lib: lib, Profiles: rules.Profiles, Sizes: rules.Sizes, Now: s.Now}, nil
 }
 
@@ -392,6 +394,9 @@ func (p planner) target(t Target) ([]search, error) {
 		}
 	}
 	i := slices.IndexFunc(p.lib.Series, func(s *decide.Series) bool { return s.ID == t.ItemID })
+	if i < 0 && p.lib.Outside[t.ItemID] {
+		return nil, fmt.Errorf("item %d is outside the library roots; nothing is searched for it", t.ItemID)
+	}
 	if i < 0 {
 		return nil, fmt.Errorf("item %d not found", t.ItemID)
 	}

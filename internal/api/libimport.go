@@ -12,6 +12,8 @@ import (
 	"ratatosk/internal/auth"
 	"ratatosk/internal/config"
 	"ratatosk/internal/library"
+	"ratatosk/internal/store"
+	"ratatosk/internal/store/db"
 )
 
 // importFolder is a folder in a root to add as an item: identified by the ids
@@ -56,9 +58,14 @@ func (s *Server) libraryImport(r *http.Request, u auth.User) (any, error) {
 			if err := ctx.Err(); err != nil {
 				return fmt.Sprintf("imported %d of %d", done, len(adds)), err
 			}
-			id, err := s.add(ctx, u, a)
-			if err == nil {
-				err = s.monitorOnDisk(ctx, id, a.Kind)
+			var err error
+			if it, ok := s.outsideItem(ctx, a); ok {
+				err = s.Lib.Adopt(ctx, actor(u), cfg, it.ID, a.Path) // its records stay; monitoring as it was
+			} else {
+				var id int64
+				if id, err = s.add(ctx, u, a); err == nil {
+					err = s.monitorOnDisk(ctx, id, a.Kind)
+				}
 			}
 			if err != nil {
 				slog.Warn("library import", "folder", a.Path, "err", err)
@@ -73,6 +80,21 @@ func (s *Server) libraryImport(r *http.Request, u auth.User) (any, error) {
 		}
 		return res, nil
 	}), nil
+}
+
+// outsideItem is the item outside the roots that a folder's ids name.
+func (s *Server) outsideItem(ctx context.Context, a addRequest) (db.Item, bool) {
+	var it db.Item
+	var err error
+	switch {
+	case a.Kind == "movie":
+		it, err = s.Store.Q.GetMovieByTmdb(ctx, store.NullInt(a.TmdbID))
+	case a.TvdbID > 0:
+		it, err = s.Store.Q.GetSeriesByTvdb(ctx, store.NullInt(a.TvdbID))
+	default:
+		it, err = s.Store.Q.GetSeriesWithTmdb(ctx, store.NullInt(a.TmdbID))
+	}
+	return it, err == nil && s.Lib.Outside(it.Path)
 }
 
 // importRequest makes the add request of a folder: its library from its root.

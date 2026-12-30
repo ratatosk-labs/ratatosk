@@ -12,6 +12,7 @@
 		network?: string;
 		status?: string;
 		libraryId?: number;
+		outside?: boolean; // the library item is outside the roots
 		queued?: number; // its downloads in the queue
 		anime?: boolean;
 		provider?: Provider; // series: the metadata provider searched

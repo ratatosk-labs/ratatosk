@@ -1534,3 +1534,60 @@ func TestInteractiveAskOnDemand(t *testing.T) {
 		t.Fatalf("after asking: %+v", sv)
 	}
 }
+
+// An item whose folder leaves the roots stays, flagged and left alone, until
+// Library import gives it its folder again, with its file records.
+func TestOutsideRoots(t *testing.T) {
+	e := newEnv(t)
+	film := filepath.Join(e.dir, "movies", "The Film (2024) {tmdb-603}")
+	os.MkdirAll(film, 0o755)
+	os.WriteFile(filepath.Join(film, "The.Film.2024.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"), make([]byte, 10), 0o644)
+	var task Task
+	e.ok("POST", "/api/library/import", []map[string]any{{"path": film, "tmdbId": 603}}, &task)
+	waitTask(t, e, task.ID)
+	var items []item
+	e.ok("GET", "/api/items", nil, &items)
+	if len(items) != 1 || items[0].Outside {
+		t.Fatalf("items %+v", items)
+	}
+	id := items[0].ID
+
+	films := filepath.Join(e.dir, "films")
+	os.MkdirAll(films, 0o755)
+	e.cfg.Paths.Roots.Movie = films
+	e.ok("GET", "/api/items", nil, &items)
+	if len(items) != 1 || !items[0].Outside {
+		t.Fatalf("items after the root moved %+v", items)
+	}
+	var act map[string]any
+	e.ok("GET", "/api/activity", nil, &act)
+	if act["outside"] != float64(1) {
+		t.Errorf("activity outside %v", act["outside"])
+	}
+	if code := e.do("admin", "POST", "/api/search", map[string]any{"itemId": id}, nil); code != 409 {
+		t.Errorf("search outside the roots: %d", code)
+	}
+	var found []lookupResult
+	e.ok("GET", "/api/lookup?kind=movie&term=tmdb:603", nil, &found)
+	if len(found) != 1 || found[0].LibraryID != id || !found[0].Outside {
+		t.Errorf("lookup %+v", found)
+	}
+
+	moved := filepath.Join(films, "The Film (2024) [tmdbid-603]")
+	if err := os.Rename(film, moved); err != nil {
+		t.Fatal(err)
+	}
+	e.ok("POST", "/api/library/import", []map[string]any{{"path": moved, "tmdbId": 603}}, &task)
+	if done := waitTask(t, e, task.ID); done.Error != "" {
+		t.Fatalf("import: %s", done.Error)
+	}
+	var d itemDetail
+	e.ok("GET", fmt.Sprintf("/api/items/%d", id), nil, &d)
+	if d.Path != moved || d.Outside || len(d.Files) != 1 {
+		t.Errorf("after import: path %s, outside %v, files %d", d.Path, d.Outside, len(d.Files))
+	}
+	e.ok("GET", "/api/items", nil, &items)
+	if len(items) != 1 {
+		t.Errorf("import added another item: %+v", items)
+	}
+}

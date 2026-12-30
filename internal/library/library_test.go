@@ -707,32 +707,82 @@ func (f fakeTMDB) FindByTvdb(_ context.Context, tvdb int) (int, error) {
 	return 0, metadata.ErrNotFound
 }
 
-// The roots are the library: an item whose folder is outside them is not
-// scanned and leaves the library when the config is applied.
-func TestPruneRoots(t *testing.T) {
+// The roots are the library: an item whose folder is outside them stays, with
+// its file records, and is left alone until its folder is in a root again.
+func TestOutsideRoots(t *testing.T) {
 	ctx := context.Background()
 	s, series, movies := newService(t)
 	series[2] = &metadata.Series{TvdbID: 2, Title: "Kept", SortTitle: "kept", Seasons: []int{1}}
 	movies[603] = &metadata.Movie{TmdbID: 603, Title: "Gone", SortTitle: "gone", Year: 1999}
-	tv, old := t.TempDir(), t.TempDir()
+	movies[604] = &metadata.Movie{TmdbID: 604, Title: "Renamed", SortTitle: "renamed", Year: 2003}
+	tv, old, root := t.TempDir(), t.TempDir(), t.TempDir()
+	mv := filepath.Join(root, "movies")
 	kept, _ := s.AddSeries(ctx, System, SeriesRef{Provider: TVDB, ID: 2}, SeriesOptions{Type: "standard", Profile: "hd", Path: filepath.Join(tv, "Kept"), Monitored: true})
 	gone, _ := s.AddMovie(ctx, System, 603, MovieOptions{Profile: "hd", Path: filepath.Join(old, "Gone (1999)"), Monitored: true})
-	s.Roots = func() []string { return []string{tv} }
+	renamed, _ := s.AddMovie(ctx, System, 604, MovieOptions{Profile: "hd", Path: filepath.Join(old, "Renamed (2003)"), Monitored: true})
+	video := filepath.Join(old, "Gone (1999)", "Gone.mkv")
+	os.MkdirAll(filepath.Dir(video), 0o755)
+	os.WriteFile(video, []byte("x"), 0o644)
+	fid, err := s.SetFile(ctx, System, gone, FileInfo{RelPath: "Gone.mkv", Size: 1, Quality: "Bluray-1080p",
+		ReleaseTitle: "Gone.1999.1080p.BluRay.x264-GRP"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Paths: config.Paths{Roots: config.ByKind{Series: tv, Movie: mv}}}
+	s.Roots = func() []string { r := cfg.Paths.Roots; return []string{r.Series, r.Movie} }
+
+	moved, outside, err := s.Relocate(ctx, cfg)
+	if err != nil || len(moved) != 0 || outside != 2 {
+		t.Fatalf("relocate: moved %v, outside %d, %v", moved, outside, err)
+	}
+	for _, id := range []int64{kept, gone, renamed} {
+		if _, err := s.Store.Q.GetItem(ctx, id); err != nil {
+			t.Errorf("item %d: %v", id, err)
+		}
+	}
 	if res, err := s.Scan(ctx, System, gone); err != nil || res.Skipped == "" {
 		t.Errorf("scan outside the roots: %+v %v", res, err)
 	}
-	cfg := &config.Config{Paths: config.Paths{Roots: config.ByKind{Series: tv, Movie: filepath.Join(old, "movies")}}}
-	removed, err := s.PruneRoots(ctx, cfg)
-	if err != nil || len(removed) != 1 || removed[0] != filepath.Join(old, "Gone (1999)") {
-		t.Fatalf("removed %v, %v", removed, err)
+	if err := s.DeleteFile(ctx, System, fid); !errors.Is(err, ErrOutside) {
+		t.Errorf("delete a file outside the roots: %v", err)
 	}
-	if _, err := s.Store.Q.GetItem(ctx, gone); err == nil {
-		t.Error("movie outside the roots kept")
+	if err := s.RenameFile(ctx, System, fid, "Other.mkv"); !errors.Is(err, ErrOutside) {
+		t.Errorf("rename a file outside the roots: %v", err)
 	}
-	if _, err := s.Store.Q.GetItem(ctx, kept); err != nil {
-		t.Errorf("series in its root: %v", err)
+	if _, err := os.Stat(video); err != nil {
+		t.Errorf("file outside the roots touched: %v", err)
 	}
-	if _, err := os.Stat(old); err != nil {
-		t.Errorf("folder outside the roots touched: %v", err)
+
+	// the root moved with its folders: the item takes the folder of its name
+	os.MkdirAll(mv, 0o755)
+	if err := os.Rename(filepath.Join(old, "Gone (1999)"), filepath.Join(mv, "Gone (1999)")); err != nil {
+		t.Fatal(err)
+	}
+	moved, outside, err = s.Relocate(ctx, cfg)
+	if err != nil || len(moved) != 1 || outside != 1 {
+		t.Fatalf("relocate after the move: moved %v, outside %d, %v", moved, outside, err)
+	}
+	it, _ := s.Store.Q.GetItem(ctx, gone)
+	if it.Path != filepath.Join(mv, "Gone (1999)") {
+		t.Errorf("path %s", it.Path)
+	}
+	if f, err := s.Store.Q.GetFile(ctx, fid); err != nil || f.ReleaseTitle != "Gone.1999.1080p.BluRay.x264-GRP" || f.Quality != "Bluray-1080p" {
+		t.Errorf("file record after relocating: %+v %v", f, err)
+	}
+
+	// a folder renamed too: Library import points the item at it
+	dir := filepath.Join(mv, "Renamed (2003) [tmdbid-604]")
+	os.MkdirAll(dir, 0o755)
+	if err := s.Adopt(ctx, System, cfg, renamed, filepath.Join(tv, "Renamed")); err == nil {
+		t.Error("adopted a folder in another library's root")
+	}
+	if err := s.Adopt(ctx, System, cfg, renamed, dir); err != nil {
+		t.Fatal(err)
+	}
+	if it, _ := s.Store.Q.GetItem(ctx, renamed); it.Path != dir {
+		t.Errorf("adopted path %s", it.Path)
+	}
+	if err := s.Adopt(ctx, System, cfg, kept, filepath.Join(tv, "Other")); !errors.Is(err, ErrExists) {
+		t.Errorf("adopt an item inside the roots: %v", err)
 	}
 }

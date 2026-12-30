@@ -425,7 +425,19 @@ func (s *Server) target(r *http.Request) (scheduler.Target, error) {
 	if t.ItemID == 0 {
 		return t, bad("itemId is required")
 	}
-	return t, nil
+	return t, s.searchable(r.Context(), t.ItemID)
+}
+
+// searchable refuses a search for an item outside the library roots.
+func (s *Server) searchable(ctx context.Context, id int64) error {
+	it, err := s.Store.Q.GetItem(ctx, id)
+	if err != nil {
+		return err
+	}
+	if s.Lib.Outside(it.Path) {
+		return &Error{http.StatusConflict, it.Title + " is outside the library roots: nothing is searched for it"}
+	}
+	return nil
 }
 
 func (s *Server) searchAuto(r *http.Request, u auth.User) (any, error) {
@@ -635,6 +647,9 @@ func (s *Server) searchInteractive(r *http.Request, u auth.User) (any, error) {
 	}
 	if req.ItemID == 0 {
 		return nil, bad("itemId is required")
+	}
+	if err := s.searchable(r.Context(), req.ItemID); err != nil {
+		return nil, err
 	}
 	ss := s.Search.StartInteractive(req.Target, u.Sub, s.targetLabel(req.Target), req.Force)
 	grabbed, err := s.grabbedReleases(r.Context(), req.ItemID)
