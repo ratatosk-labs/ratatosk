@@ -770,9 +770,16 @@ func TestOutsideRoots(t *testing.T) {
 		t.Errorf("file record after relocating: %+v %v", f, err)
 	}
 
-	// a folder renamed too: Library import points the item at it
+	// a folder renamed too: Library import points the item at it. Its file
+	// there has the old name but another size: not the same file, so it is
+	// recorded from its own name, without the old release
+	if _, err := s.SetFile(ctx, System, renamed, FileInfo{RelPath: "Renamed.2003.480p.mkv", Size: 1, Quality: "Bluray-1080p",
+		ReleaseTitle: "Renamed.2003.1080p.BluRay.x264-GRP"}, nil); err != nil {
+		t.Fatal(err)
+	}
 	dir := filepath.Join(mv, "Renamed (2003) [tmdbid-604]")
 	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "Renamed.2003.480p.mkv"), []byte("other"), 0o644)
 	if err := s.Adopt(ctx, System, cfg, renamed, filepath.Join(tv, "Renamed")); err == nil {
 		t.Error("adopted a folder in another library's root")
 	}
@@ -781,6 +788,10 @@ func TestOutsideRoots(t *testing.T) {
 	}
 	if it, _ := s.Store.Q.GetItem(ctx, renamed); it.Path != dir {
 		t.Errorf("adopted path %s", it.Path)
+	}
+	if fs, _ := s.Store.Q.ListFiles(ctx, renamed); len(fs) != 1 || fs[0].Size != 5 || fs[0].Quality == "Bluray-1080p" ||
+		fs[0].ReleaseTitle != "Renamed.2003.480p.mkv" {
+		t.Errorf("another file at the same name: %+v", fs)
 	}
 	if err := s.Adopt(ctx, System, cfg, kept, filepath.Join(tv, "Other")); !errors.Is(err, ErrExists) {
 		t.Errorf("adopt an item inside the roots: %v", err)
