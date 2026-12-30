@@ -1,13 +1,29 @@
 -- name: UpsertFile :one
-INSERT INTO files (item_id, rel_path, size, quality, version, real, release_group, cf_score, release_title, parse_json, imported_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO files (item_id, rel_path, size, quality, version, real, release_group, cf_score, release_title, parse_json, imported_at, fingerprint)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (item_id, rel_path) DO UPDATE SET
     size = excluded.size, quality = excluded.quality, version = excluded.version, real = excluded.real,
     release_group = excluded.release_group,
-    release_title = excluded.release_title, parse_json = excluded.parse_json,
-    tracks_json = CASE WHEN files.size = excluded.size THEN files.tracks_json ELSE '' END,
-    problem = CASE WHEN files.size = excluded.size THEN files.problem ELSE '' END
+    release_title = excluded.release_title, parse_json = excluded.parse_json, fingerprint = excluded.fingerprint,
+    tracks_json = CASE WHEN files.fingerprint = excluded.fingerprint THEN files.tracks_json ELSE '' END,
+    problem = CASE WHEN files.fingerprint = excluded.fingerprint THEN files.problem ELSE '' END
 RETURNING id;
+
+-- name: UpsertFingerprint :exec
+INSERT INTO fingerprints (fingerprint, quality, version, real, release_group, release_title, parse_json, recorded_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (fingerprint) DO UPDATE SET quality = excluded.quality, version = excluded.version, real = excluded.real,
+    release_group = excluded.release_group, release_title = excluded.release_title, parse_json = excluded.parse_json,
+    recorded_at = excluded.recorded_at;
+
+-- name: GetFingerprint :one
+SELECT * FROM fingerprints WHERE fingerprint = ?;
+
+-- name: SetFileFingerprint :exec
+UPDATE files SET fingerprint = ? WHERE id = ?;
+
+-- name: ListFilesWithoutFingerprint :many
+SELECT f.*, i.path AS item_path FROM files f JOIN items i ON i.id = f.item_id WHERE f.fingerprint = '' ORDER BY f.id;
 
 -- name: ListFiles :many
 SELECT * FROM files WHERE item_id = ? ORDER BY rel_path;

@@ -98,19 +98,6 @@ func (s *Service) adopt(ctx context.Context, a Actor, it db.Item, path, reason s
 	}); err != nil {
 		return err
 	}
-	// a record stays only for the same file: same name and size in the new
-	// folder. Another file there is recorded from its own name by the scan.
-	files, err := s.Store.Q.ListFiles(ctx, it.ID)
-	if err != nil {
-		return err
-	}
-	for _, f := range files {
-		if fi, err := os.Stat(filepath.Join(path, f.RelPath)); err == nil && fi.Size() != f.Size {
-			if err := s.RemoveFile(ctx, a, it.ID, f.ID, "another file in the new folder"); err != nil {
-				return err
-			}
-		}
-	}
-	_, err = s.Scan(ctx, a, it.ID)
+	_, err := s.Scan(ctx, a, it.ID) // keeps a record only for the same file
 	return err
 }

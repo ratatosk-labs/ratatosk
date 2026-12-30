@@ -73,6 +73,18 @@ type File struct {
 	TracksJson   string
 	SubFilesJson string
 	Problem      string
+	Fingerprint  string
+}
+
+type Fingerprint struct {
+	Fingerprint  string
+	Quality      string
+	Version      int64
+	Real         int64
+	ReleaseGroup string
+	ReleaseTitle string
+	ParseJson    string
+	RecordedAt   string
 }
 
 type History struct {

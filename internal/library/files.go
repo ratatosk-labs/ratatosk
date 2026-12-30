@@ -5,12 +5,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 
 	"ratatosk/internal/config"
 	"ratatosk/internal/parse"
@@ -30,22 +32,34 @@ type FileInfo struct {
 	ReleaseTitle string // original release name, for custom formats
 	Languages    []string
 	Edition      string
+	Fingerprint  string // taken from the file when empty
 }
 
 // SetFile records (or updates) a file and links it to the given episodes,
 // replacing whatever file those episodes had.
 func (s *Service) SetFile(ctx context.Context, a Actor, itemID int64, f FileInfo, episodeIDs []int64) (int64, error) {
+	if f.Fingerprint == "" {
+		if it, err := s.Store.Q.GetItem(ctx, itemID); err == nil {
+			f.Fingerprint, _ = Fingerprint(filepath.Join(it.Path, f.RelPath)) // unreadable: the backfill tries again
+		}
+	}
 	var id int64
 	err := s.tx(ctx, func(q *db.Queries) error {
 		extra, _ := json.Marshal(map[string]any{"languages": f.Languages, "edition": f.Edition, "repack": f.Repack})
-		var err error
-		id, err = q.UpsertFile(ctx, db.UpsertFileParams{
+		row := db.UpsertFileParams{
 			ItemID: itemID, RelPath: f.RelPath, Size: f.Size, Quality: f.Quality, Version: int64(max(f.Version, 1)),
 			Real: int64(f.Real), ReleaseGroup: f.Group, ReleaseTitle: f.ReleaseTitle, ParseJson: string(extra),
-			ImportedAt: s.now(),
-		})
-		if err != nil {
+			ImportedAt: s.now(), Fingerprint: f.Fingerprint,
+		}
+		var err error
+		if id, err = q.UpsertFile(ctx, row); err != nil {
 			return err
+		}
+		if f.Fingerprint != "" {
+			if err := upsertFingerprint(ctx, q, f.Fingerprint, db.File{Quality: row.Quality, Version: row.Version, Real: row.Real,
+				ReleaseGroup: row.ReleaseGroup, ReleaseTitle: row.ReleaseTitle, ParseJson: row.ParseJson}, row.ImportedAt); err != nil {
+				return err
+			}
 		}
 		if err := q.ClearFileFromEpisodes(ctx, store.NullID(id)); err != nil {
 			return err
@@ -128,10 +142,24 @@ func (s *Service) Scan(ctx context.Context, a Actor, itemID int64) (ScanResult, 
 	if err != nil {
 		return res, err
 	}
+	// a record stays only for the same file: one replaced in place is recorded again
 	have := map[string]bool{}
 	for _, f := range known {
-		if _, err := os.Stat(filepath.Join(it.Path, f.RelPath)); errors.Is(err, fs.ErrNotExist) {
-			if err := s.RemoveFile(ctx, a, itemID, f.ID, "missing on disk"); err != nil {
+		fp, err := Fingerprint(filepath.Join(it.Path, f.RelPath))
+		reason := ""
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			reason = "missing on disk"
+		case err == nil && f.Fingerprint != "" && fp != f.Fingerprint,
+			err == nil && f.Fingerprint == "" && !strings.HasPrefix(fp, fmt.Sprintf("%d:", f.Size)): // recorded before fingerprints
+			reason = "another file on disk"
+		case err == nil && f.Fingerprint == "":
+			if err := s.setFingerprint(ctx, f, fp); err != nil {
+				return res, err
+			}
+		}
+		if reason != "" {
+			if err := s.RemoveFile(ctx, a, itemID, f.ID, reason); err != nil {
 				return res, err
 			}
 			res.Removed++
@@ -155,10 +183,20 @@ func (s *Service) Scan(ctx context.Context, a Actor, itemID int64) (ScanResult, 
 		if err != nil {
 			return err
 		}
+		fp, _ := Fingerprint(p)
+		f := FileInfo{RelPath: rel, Size: info.Size(), Fingerprint: fp}
+		found := fp != "" && s.known(ctx, fp, &f) // its release, whatever its name now
 		r, ok := parse.Path(it.Kind, p)
+		if !ok && found {
+			r, ok = parse.Path(it.Kind, f.ReleaseTitle)
+		}
 		if !ok {
 			res.Unmatched = append(res.Unmatched, rel)
 			return nil
+		}
+		if !found {
+			f.Quality, f.Version, f.Real, f.Repack, f.Group = r.Quality.Name, r.Quality.Version, r.Quality.Real, r.Quality.Repack, r.Group
+			f.ReleaseTitle, f.Languages, f.Edition = d.Name(), r.Languages, r.Edition
 		}
 		var targets []int64
 		if it.Kind == "series" {
@@ -166,14 +204,11 @@ func (s *Service) Scan(ctx context.Context, a Actor, itemID int64) (ScanResult, 
 				res.Unmatched = append(res.Unmatched, rel)
 				return nil
 			}
-		} else if len(known)+res.Added > 0 {
+		} else if len(have)+res.Added > 0 {
 			res.Unmatched = append(res.Unmatched, rel) // a movie has one file
 			return nil
 		}
-		if _, err := s.SetFile(ctx, a, itemID, FileInfo{
-			RelPath: rel, Size: info.Size(), Quality: r.Quality.Name, Version: r.Quality.Version,
-			Real: r.Quality.Real, Repack: r.Quality.Repack, Group: r.Group, ReleaseTitle: d.Name(), Languages: r.Languages, Edition: r.Edition,
-		}, targets); err != nil {
+		if _, err := s.SetFile(ctx, a, itemID, f, targets); err != nil {
 			return err
 		}
 		res.Added++

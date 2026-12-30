@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -383,7 +384,7 @@ func TestLibraryActions(t *testing.T) {
 	// Disk: a stray file is found by rescan, listed as unknown until then.
 	sdir := filepath.Join(e.dir, "tv", "The Show (2024) [tvdbid-77]", "Season 01")
 	os.MkdirAll(sdir, 0o755)
-	os.WriteFile(filepath.Join(sdir, "The.Show.S01E02.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"), make([]byte, 10), 0o644)
+	writeVideo(filepath.Join(sdir, "The.Show.S01E02.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"))
 	os.MkdirAll(filepath.Join(e.dir, "tv", "Stranger Folder"), 0o755)
 	var unknown []unknownEntry
 	e.ok("GET", "/api/library/unknown", nil, &unknown)
@@ -432,7 +433,7 @@ func TestLibraryActions(t *testing.T) {
 	}
 
 	// Mark as failed: the file is deleted, its release blocklisted and its episodes searched again.
-	os.WriteFile(filepath.Join(sdir, "The.Show.S01E01.720p.HDTV.x264-LOL.mkv"), make([]byte, 10), 0o644)
+	writeVideo(filepath.Join(sdir, "The.Show.S01E01.720p.HDTV.x264-LOL.mkv"))
 	e.ok("POST", fmt.Sprintf("/api/items/%d/rescan", id), nil, &scan)
 	e.ok("GET", fmt.Sprintf("/api/items/%d", id), nil, &d)
 	fid := d.Seasons[0].Episodes[0].FileID
@@ -456,7 +457,7 @@ func TestLibraryActions(t *testing.T) {
 
 	// Mark several as failed: each file goes, each release is blocklisted, one search.
 	for _, n := range []string{"The.Show.S01E01.1080p.WEB.h264-GRP.mkv", "The.Show.S01E02.1080p.WEB.h264-GRP.mkv"} {
-		os.WriteFile(filepath.Join(sdir, n), make([]byte, 10), 0o644)
+		writeVideo(filepath.Join(sdir, n))
 	}
 	e.ok("POST", fmt.Sprintf("/api/items/%d/rescan", id), nil, &scan)
 	d = itemDetail{}
@@ -651,7 +652,7 @@ func TestSearchQueueAndImport(t *testing.T) {
 	// Manual import: from a path, mapping the obfuscated file by hand.
 	dl := filepath.Join(e.dir, "downloads", "job")
 	os.MkdirAll(dl, 0o755)
-	os.WriteFile(filepath.Join(dl, "abc.mkv"), make([]byte, 10), 0o644)
+	writeVideo(filepath.Join(dl, "abc.mkv"))
 	var cands struct {
 		Files []importer.ManualFile
 	}
@@ -679,7 +680,7 @@ func TestSearchQueueAndImport(t *testing.T) {
 	}
 	// From a download's output folder.
 	os.MkdirAll(e.sab.complete, 0o755)
-	os.WriteFile(filepath.Join(e.sab.complete, "the.show.s01e03.mkv"), make([]byte, 10), 0o644)
+	writeVideo(filepath.Join(e.sab.complete, "the.show.s01e03.mkv"))
 	id2, _ := e.st.Q.InsertDownload(e.ctx, dbDownload("nzo_done", id))
 	e.ok("GET", fmt.Sprintf("/api/manualimport?downloadId=%d", id2), nil, &cands)
 	if len(cands.Files) != 1 || cands.Files[0].ItemID != id || len(cands.Files[0].EpisodeIDs) != 1 {
@@ -796,7 +797,7 @@ func TestBulkDelete(t *testing.T) {
 	var m itemDetail
 	e.ok("GET", fmt.Sprintf("/api/items/%d", movie.ID), nil, &m)
 	os.MkdirAll(m.Path, 0o755)
-	os.WriteFile(filepath.Join(m.Path, "film.mkv"), make([]byte, 10), 0o644)
+	writeVideo(filepath.Join(m.Path, "film.mkv"))
 
 	if code := e.do("viewer", "POST", "/api/items/bulk", map[string]any{"ids": []int64{id}, "delete": true}, nil); code != 403 {
 		t.Errorf("viewer bulk delete: %d", code)
@@ -830,7 +831,7 @@ func TestMoveLibrary(t *testing.T) {
 	e.ok("GET", fmt.Sprintf("/api/items/%d", id), nil, &d)
 	old := d.Path
 	os.MkdirAll(filepath.Join(old, "Season 01"), 0o755)
-	os.WriteFile(filepath.Join(old, "Season 01", "x.mkv"), make([]byte, 10), 0o644)
+	writeVideo(filepath.Join(old, "Season 01", "x.mkv"))
 
 	// Standard and daily stay in the series library; anime is another library.
 	e.ok("PATCH", fmt.Sprintf("/api/items/%d", id), map[string]any{"seriesType": "daily"}, nil)
@@ -921,7 +922,7 @@ func TestAddFromUnknownFolder(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.dir, "movies", "Suzume (2022)")
 	os.MkdirAll(dir, 0o755)
-	os.WriteFile(filepath.Join(dir, "Suzume.2022.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"), make([]byte, 10), 0o644)
+	writeVideo(filepath.Join(dir, "Suzume.2022.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"))
 	os.MkdirAll(filepath.Join(e.dir, "anime", "Frieren [tvdbid-424536]"), 0o755)
 
 	var unknown []unknownEntry
@@ -1000,11 +1001,11 @@ func TestLibraryImport(t *testing.T) {
 	show := filepath.Join(e.dir, "tv", "The Show (2024) [tvdbid-77]")
 	os.MkdirAll(filepath.Join(show, "Season 01"), 0o755)
 	for n := 1; n <= 2; n++ {
-		os.WriteFile(filepath.Join(show, "Season 01", fmt.Sprintf("The.Show.S01E0%d.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv", n)), make([]byte, 10), 0o644)
+		writeVideo(filepath.Join(show, "Season 01", fmt.Sprintf("The.Show.S01E0%d.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv", n)))
 	}
 	film := filepath.Join(e.dir, "movies", "The Film (2024) {tmdb-603}")
 	os.MkdirAll(film, 0o755)
-	os.WriteFile(filepath.Join(film, "The.Film.2024.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"), make([]byte, 10), 0o644)
+	writeVideo(filepath.Join(film, "The.Film.2024.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"))
 	mystery := filepath.Join(e.dir, "movies", "Mystery")
 	os.MkdirAll(mystery, 0o755)
 
@@ -1083,7 +1084,7 @@ func TestLibraryImport(t *testing.T) {
 		}
 	}
 	// manual import of the imported folder offers only what the library lacks
-	os.WriteFile(filepath.Join(show, "Season 01", "The.Show.S09E99.mkv"), make([]byte, 10), 0o644)
+	writeVideo(filepath.Join(show, "Season 01", "The.Show.S09E99.mkv"))
 	var mi struct{ Files []importer.ManualFile }
 	e.ok("GET", "/api/manualimport?path="+url.QueryEscape(show), nil, &mi)
 	if len(mi.Files) != 1 || filepath.Base(mi.Files[0].Path) != "The.Show.S09E99.mkv" {
@@ -1106,7 +1107,7 @@ func TestSourceChangeRenames(t *testing.T) {
 	e.cfg.Naming.Series = "{Series Title} ({Year}) [{Series ProviderId}]"
 	old := filepath.Join(e.dir, "tv", "The Show (2024) [tvdbid-77]")
 	os.MkdirAll(filepath.Join(old, "Season 01"), 0o755)
-	os.WriteFile(filepath.Join(old, "Season 01", "The.Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"), make([]byte, 10), 0o644)
+	writeVideo(filepath.Join(old, "Season 01", "The.Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"))
 	var res struct{ ID int64 }
 	e.ok("POST", "/api/items", map[string]any{"kind": "series", "provider": "tvdb", "tvdbId": 77, "path": old, "monitored": true}, &res)
 
@@ -1162,7 +1163,7 @@ func TestDeleteFiles(t *testing.T) {
 	sdir := filepath.Join(e.dir, "tv", "The Show (2024) [tvdbid-77]", "Season 01")
 	os.MkdirAll(sdir, 0o755)
 	for n := 1; n <= 3; n++ {
-		os.WriteFile(filepath.Join(sdir, fmt.Sprintf("The.Show.S01E0%d.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv", n)), make([]byte, 10), 0o644)
+		writeVideo(filepath.Join(sdir, fmt.Sprintf("The.Show.S01E0%d.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv", n)))
 	}
 	e.ok("POST", fmt.Sprintf("/api/items/%d/rescan", id), nil, nil)
 	episodes := func() []episode {
@@ -1244,7 +1245,7 @@ func TestBulkRename(t *testing.T) {
 	sdir := filepath.Join(e.dir, "tv", "The Show (2024) [tvdbid-77]", "Season 01")
 	os.MkdirAll(sdir, 0o755)
 	for n := 1; n <= 2; n++ {
-		os.WriteFile(filepath.Join(sdir, fmt.Sprintf("The.Show.S01E0%d.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv", n)), make([]byte, 10), 0o644)
+		writeVideo(filepath.Join(sdir, fmt.Sprintf("The.Show.S01E0%d.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv", n)))
 	}
 	e.ok("POST", fmt.Sprintf("/api/items/%d/rescan", id), nil, nil)
 	var started TaskStarted
@@ -1541,7 +1542,7 @@ func TestOutsideRoots(t *testing.T) {
 	e := newEnv(t)
 	film := filepath.Join(e.dir, "movies", "The Film (2024) {tmdb-603}")
 	os.MkdirAll(film, 0o755)
-	os.WriteFile(filepath.Join(film, "The.Film.2024.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"), make([]byte, 10), 0o644)
+	writeVideo(filepath.Join(film, "The.Film.2024.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv"))
 	var task Task
 	e.ok("POST", "/api/library/import", []map[string]any{{"path": film, "tmdbId": 603}}, &task)
 	waitTask(t, e, task.ID)
@@ -1590,4 +1591,11 @@ func TestOutsideRoots(t *testing.T) {
 	if len(items) != 1 {
 		t.Errorf("import added another item: %+v", items)
 	}
+}
+
+// writeVideo writes a 10-byte stand-in for a video, its bytes its own: files
+// are known by their fingerprint, so two fakes must not be the same file.
+func writeVideo(p string) {
+	sum := sha256.Sum256([]byte(p))
+	os.WriteFile(p, sum[:10], 0o644)
 }

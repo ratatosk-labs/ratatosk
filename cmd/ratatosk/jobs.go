@@ -90,6 +90,9 @@ func startJobs(ctx context.Context, cur *config.Current, st *store.Store, pm *pr
 			if _, err := lib.ReadTracks(ctx); err != nil {
 				return err
 			}
+			if err := lib.Fingerprints(ctx); err != nil {
+				return err
+			}
 			return lib.ReadSubFiles(ctx, 0) // subtitle files added since (e.g. by Bazarr)
 		}},
 	}

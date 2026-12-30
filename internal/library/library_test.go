@@ -227,7 +227,8 @@ func TestReadTracks(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 	set("Season 1/S01E01.mkv", int64(len(mkv)), eps[0].ID) // recorded again, same file
-	set("Season 1/S01E02.avi", 2, eps[1].ID)               // replaced
+	os.WriteFile(filepath.Join(dir, "Season 1", "S01E02.avi"), []byte("xy"), 0o644)
+	set("Season 1/S01E02.avi", 2, eps[1].ID) // replaced
 	want["Season 1/S01E02.avi"] = ""
 	if got := tracksOf(); !reflect.DeepEqual(got, want) {
 		t.Errorf("after re-recording: got %v", got)
@@ -795,5 +796,102 @@ func TestOutsideRoots(t *testing.T) {
 	}
 	if err := s.Adopt(ctx, System, cfg, kept, filepath.Join(tv, "Other")); !errors.Is(err, ErrExists) {
 		t.Errorf("adopt an item inside the roots: %v", err)
+	}
+}
+
+func TestFingerprint(t *testing.T) {
+	dir := t.TempDir()
+	big := make([]byte, 1<<20)
+	for i := range big {
+		big[i] = byte(i * 7)
+	}
+	write := func(name string, b []byte) string {
+		p := filepath.Join(dir, name)
+		os.WriteFile(p, b, 0o644)
+		return p
+	}
+	fp := func(p string) string {
+		f, err := Fingerprint(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	a, b := fp(write("a", big)), fp(write("b", big))
+	if a != b || !strings.HasPrefix(a, "1048576:") {
+		t.Errorf("same bytes: %s %s", a, b)
+	}
+	middle := slices.Clone(big)
+	middle[len(big)/2]++
+	if fp(write("c", middle)) == a {
+		t.Error("a change in the middle sample not seen")
+	}
+	if fp(write("d", []byte("small"))) == fp(write("e", []byte("smalL"))) {
+		t.Error("small files hashed whole")
+	}
+	if _, err := Fingerprint(filepath.Join(dir, "none")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("missing: %v", err)
+	}
+}
+
+// A file is known by its bytes: renamed by hand it gets its release back,
+// replaced in place it is recorded again, and old records get fingerprints.
+func TestFingerprintsKeepReleases(t *testing.T) {
+	ctx := context.Background()
+	s, series, _ := newService(t)
+	series[2] = &metadata.Series{TvdbID: 2, Title: "Show", SortTitle: "show", Seasons: []int{1},
+		Episodes: []metadata.Episode{{Season: 1, Number: 1}}}
+	root := t.TempDir()
+	s.Roots = func() []string { return []string{root} }
+	dir := filepath.Join(root, "Show")
+	id, err := s.AddSeries(ctx, System, SeriesRef{Provider: TVDB, ID: 2}, SeriesOptions{Type: "standard", Profile: "hd", Path: dir, Monitored: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eps, _ := s.Store.Q.ListEpisodes(ctx, id)
+	os.MkdirAll(filepath.Join(dir, "Season 1"), 0o755)
+	os.WriteFile(filepath.Join(dir, "Season 1", "Show - S01E01.mkv"), []byte("episode one"), 0o644)
+	release := "Show.S01E01.1080p.BluRay.x264-GRP"
+	if _, err := s.SetFile(ctx, System, id, FileInfo{RelPath: "Season 1/Show - S01E01.mkv", Size: 11, Quality: "Bluray-1080p",
+		Group: "GRP", ReleaseTitle: release}, []int64{eps[0].ID}); err != nil {
+		t.Fatal(err)
+	}
+	only := func() db.File {
+		t.Helper()
+		fs, _ := s.Store.Q.ListFiles(ctx, id)
+		if len(fs) != 1 {
+			t.Fatalf("files %+v", fs)
+		}
+		return fs[0]
+	}
+	if only().Fingerprint == "" {
+		t.Fatal("recorded without a fingerprint")
+	}
+
+	os.Rename(filepath.Join(dir, "Season 1", "Show - S01E01.mkv"), filepath.Join(dir, "Season 1", "show s01e01 renamed.mkv"))
+	if _, err := s.Scan(ctx, System, id); err != nil {
+		t.Fatal(err)
+	}
+	if f := only(); f.RelPath != "Season 1/show s01e01 renamed.mkv" || f.ReleaseTitle != release || f.Quality != "Bluray-1080p" || f.ReleaseGroup != "GRP" {
+		t.Errorf("renamed by hand: %+v", f)
+	}
+
+	os.WriteFile(filepath.Join(dir, "Season 1", "show s01e01 renamed.mkv"), []byte("episode 1!!"), 0o644) // same size
+	if _, err := s.Scan(ctx, System, id); err != nil {
+		t.Fatal(err)
+	}
+	if f := only(); f.ReleaseTitle == release || f.Quality == "Bluray-1080p" {
+		t.Errorf("replaced in place: %+v", f)
+	}
+
+	// a record from before fingerprints gets one from the hourly job
+	if err := s.Store.Q.SetFileFingerprint(ctx, db.SetFileFingerprintParams{Fingerprint: "", ID: only().ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Fingerprints(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f := only(); f.Fingerprint == "" {
+		t.Error("not backfilled")
 	}
 }

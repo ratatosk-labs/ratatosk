@@ -20,7 +20,7 @@ func (q *Queries) DeleteFile(ctx context.Context, id int64) error {
 }
 
 const getFile = `-- name: GetFile :one
-SELECT id, item_id, rel_path, size, quality, version, real, release_group, cf_score, release_title, parse_json, imported_at, tracks_json, sub_files_json, problem FROM files WHERE id = ?
+SELECT id, item_id, rel_path, size, quality, version, real, release_group, cf_score, release_title, parse_json, imported_at, tracks_json, sub_files_json, problem, fingerprint FROM files WHERE id = ?
 `
 
 func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
@@ -42,6 +42,27 @@ func (q *Queries) GetFile(ctx context.Context, id int64) (File, error) {
 		&i.TracksJson,
 		&i.SubFilesJson,
 		&i.Problem,
+		&i.Fingerprint,
+	)
+	return i, err
+}
+
+const getFingerprint = `-- name: GetFingerprint :one
+SELECT fingerprint, quality, version, real, release_group, release_title, parse_json, recorded_at FROM fingerprints WHERE fingerprint = ?
+`
+
+func (q *Queries) GetFingerprint(ctx context.Context, fingerprint string) (Fingerprint, error) {
+	row := q.db.QueryRowContext(ctx, getFingerprint, fingerprint)
+	var i Fingerprint
+	err := row.Scan(
+		&i.Fingerprint,
+		&i.Quality,
+		&i.Version,
+		&i.Real,
+		&i.ReleaseGroup,
+		&i.ReleaseTitle,
+		&i.ParseJson,
+		&i.RecordedAt,
 	)
 	return i, err
 }
@@ -63,7 +84,7 @@ func (q *Queries) GetMovieMeta(ctx context.Context, itemID int64) (MovieMetum, e
 }
 
 const listAllFiles = `-- name: ListAllFiles :many
-SELECT id, item_id, rel_path, size, quality, version, real, release_group, cf_score, release_title, parse_json, imported_at, tracks_json, sub_files_json, problem FROM files ORDER BY item_id, id
+SELECT id, item_id, rel_path, size, quality, version, real, release_group, cf_score, release_title, parse_json, imported_at, tracks_json, sub_files_json, problem, fingerprint FROM files ORDER BY item_id, id
 `
 
 func (q *Queries) ListAllFiles(ctx context.Context) ([]File, error) {
@@ -91,6 +112,7 @@ func (q *Queries) ListAllFiles(ctx context.Context) ([]File, error) {
 			&i.TracksJson,
 			&i.SubFilesJson,
 			&i.Problem,
+			&i.Fingerprint,
 		); err != nil {
 			return nil, err
 		}
@@ -230,7 +252,7 @@ func (q *Queries) ListFileProblems(ctx context.Context) ([]ListFileProblemsRow, 
 }
 
 const listFiles = `-- name: ListFiles :many
-SELECT id, item_id, rel_path, size, quality, version, real, release_group, cf_score, release_title, parse_json, imported_at, tracks_json, sub_files_json, problem FROM files WHERE item_id = ? ORDER BY rel_path
+SELECT id, item_id, rel_path, size, quality, version, real, release_group, cf_score, release_title, parse_json, imported_at, tracks_json, sub_files_json, problem, fingerprint FROM files WHERE item_id = ? ORDER BY rel_path
 `
 
 func (q *Queries) ListFiles(ctx context.Context, itemID int64) ([]File, error) {
@@ -258,6 +280,72 @@ func (q *Queries) ListFiles(ctx context.Context, itemID int64) ([]File, error) {
 			&i.TracksJson,
 			&i.SubFilesJson,
 			&i.Problem,
+			&i.Fingerprint,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFilesWithoutFingerprint = `-- name: ListFilesWithoutFingerprint :many
+SELECT f.id, f.item_id, f.rel_path, f.size, f.quality, f.version, f.real, f.release_group, f.cf_score, f.release_title, f.parse_json, f.imported_at, f.tracks_json, f.sub_files_json, f.problem, f.fingerprint, i.path AS item_path FROM files f JOIN items i ON i.id = f.item_id WHERE f.fingerprint = '' ORDER BY f.id
+`
+
+type ListFilesWithoutFingerprintRow struct {
+	ID           int64
+	ItemID       int64
+	RelPath      string
+	Size         int64
+	Quality      string
+	Version      int64
+	Real         int64
+	ReleaseGroup string
+	CfScore      int64
+	ReleaseTitle string
+	ParseJson    string
+	ImportedAt   string
+	TracksJson   string
+	SubFilesJson string
+	Problem      string
+	Fingerprint  string
+	ItemPath     string
+}
+
+func (q *Queries) ListFilesWithoutFingerprint(ctx context.Context) ([]ListFilesWithoutFingerprintRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFilesWithoutFingerprint)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFilesWithoutFingerprintRow{}
+	for rows.Next() {
+		var i ListFilesWithoutFingerprintRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ItemID,
+			&i.RelPath,
+			&i.Size,
+			&i.Quality,
+			&i.Version,
+			&i.Real,
+			&i.ReleaseGroup,
+			&i.CfScore,
+			&i.ReleaseTitle,
+			&i.ParseJson,
+			&i.ImportedAt,
+			&i.TracksJson,
+			&i.SubFilesJson,
+			&i.Problem,
+			&i.Fingerprint,
+			&i.ItemPath,
 		); err != nil {
 			return nil, err
 		}
@@ -331,6 +419,20 @@ func (q *Queries) MoveFile(ctx context.Context, arg MoveFileParams) error {
 	return err
 }
 
+const setFileFingerprint = `-- name: SetFileFingerprint :exec
+UPDATE files SET fingerprint = ? WHERE id = ?
+`
+
+type SetFileFingerprintParams struct {
+	Fingerprint string
+	ID          int64
+}
+
+func (q *Queries) SetFileFingerprint(ctx context.Context, arg SetFileFingerprintParams) error {
+	_, err := q.db.ExecContext(ctx, setFileFingerprint, arg.Fingerprint, arg.ID)
+	return err
+}
+
 const setFileProblem = `-- name: SetFileProblem :exec
 UPDATE files SET problem = ? WHERE id = ?
 `
@@ -375,14 +477,14 @@ func (q *Queries) SetFileTracks(ctx context.Context, arg SetFileTracksParams) er
 }
 
 const upsertFile = `-- name: UpsertFile :one
-INSERT INTO files (item_id, rel_path, size, quality, version, real, release_group, cf_score, release_title, parse_json, imported_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO files (item_id, rel_path, size, quality, version, real, release_group, cf_score, release_title, parse_json, imported_at, fingerprint)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (item_id, rel_path) DO UPDATE SET
     size = excluded.size, quality = excluded.quality, version = excluded.version, real = excluded.real,
     release_group = excluded.release_group,
-    release_title = excluded.release_title, parse_json = excluded.parse_json,
-    tracks_json = CASE WHEN files.size = excluded.size THEN files.tracks_json ELSE '' END,
-    problem = CASE WHEN files.size = excluded.size THEN files.problem ELSE '' END
+    release_title = excluded.release_title, parse_json = excluded.parse_json, fingerprint = excluded.fingerprint,
+    tracks_json = CASE WHEN files.fingerprint = excluded.fingerprint THEN files.tracks_json ELSE '' END,
+    problem = CASE WHEN files.fingerprint = excluded.fingerprint THEN files.problem ELSE '' END
 RETURNING id
 `
 
@@ -398,6 +500,7 @@ type UpsertFileParams struct {
 	ReleaseTitle string
 	ParseJson    string
 	ImportedAt   string
+	Fingerprint  string
 }
 
 func (q *Queries) UpsertFile(ctx context.Context, arg UpsertFileParams) (int64, error) {
@@ -413,10 +516,44 @@ func (q *Queries) UpsertFile(ctx context.Context, arg UpsertFileParams) (int64, 
 		arg.ReleaseTitle,
 		arg.ParseJson,
 		arg.ImportedAt,
+		arg.Fingerprint,
 	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const upsertFingerprint = `-- name: UpsertFingerprint :exec
+INSERT INTO fingerprints (fingerprint, quality, version, real, release_group, release_title, parse_json, recorded_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (fingerprint) DO UPDATE SET quality = excluded.quality, version = excluded.version, real = excluded.real,
+    release_group = excluded.release_group, release_title = excluded.release_title, parse_json = excluded.parse_json,
+    recorded_at = excluded.recorded_at
+`
+
+type UpsertFingerprintParams struct {
+	Fingerprint  string
+	Quality      string
+	Version      int64
+	Real         int64
+	ReleaseGroup string
+	ReleaseTitle string
+	ParseJson    string
+	RecordedAt   string
+}
+
+func (q *Queries) UpsertFingerprint(ctx context.Context, arg UpsertFingerprintParams) error {
+	_, err := q.db.ExecContext(ctx, upsertFingerprint,
+		arg.Fingerprint,
+		arg.Quality,
+		arg.Version,
+		arg.Real,
+		arg.ReleaseGroup,
+		arg.ReleaseTitle,
+		arg.ParseJson,
+		arg.RecordedAt,
+	)
+	return err
 }
 
 const upsertMovieMeta = `-- name: UpsertMovieMeta :exec
