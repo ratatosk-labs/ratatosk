@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,12 +9,14 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/zeebo/blake3"
+
 	"ratatosk/internal/store/db"
 )
 
 const sample = 64 << 10
 
-// Fingerprint knows a file by its bytes: its size and a SHA-256 of 64 KiB at
+// Fingerprint knows a file by its bytes: its size and a BLAKE3 hash of 64 KiB at
 // its start, middle and end (all of it when smaller). Two encodes or muxes
 // differ in their first bytes already; damage inside a file is not seen.
 func Fingerprint(path string) (string, error) {
@@ -28,7 +29,7 @@ func Fingerprint(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	h, size := sha256.New(), fi.Size()
+	h, size := blake3.New(), fi.Size()
 	if size <= 3*sample {
 		if _, err := io.Copy(h, f); err != nil {
 			return "", err
