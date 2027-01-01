@@ -1,6 +1,7 @@
 package importer
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -224,8 +225,29 @@ func (im *Importer) upgrade(profile, kind string, existing []*decide.File, origi
 	if p == nil {
 		return fmt.Sprintf("profile %q is not configured", profile)
 	}
-	score := decide.FileScore(p, kind, &decide.File{Quality: r.Quality, Group: r.Group, ReleaseTitle: r.ReleaseTitle, Languages: r.Languages}, original)
+	score := decide.FileScore(p, kind, &decide.File{Quality: r.Quality, Group: r.Group, ReleaseTitle: r.ReleaseTitle,
+		Languages: withOriginal(r.Languages, original)}, original)
 	return decide.ImportUpgrade(p, kind, existing, original, r.Quality, score)
+}
+
+// withOriginal is the end of AggregateLanguages, as the grab applies it: no
+// language, or only Unknown, is the item's original language; "Original"
+// names it.
+func withOriginal(langs []string, original string) []string {
+	orig := cmp.Or(original, "Unknown")
+	if len(langs) == 0 || len(langs) == 1 && langs[0] == "Unknown" {
+		return []string{orig}
+	}
+	langs = slices.Clone(langs)
+	if i := slices.Index(langs, "Original"); i >= 0 {
+		langs = slices.Delete(langs, i, i+1)
+		if !slices.Contains(langs, orig) {
+			langs = append(langs, orig)
+		} else {
+			langs = append(langs, "Unknown")
+		}
+	}
+	return langs
 }
 
 // ManualImport imports files as mapped by the admin. Files under paths.downloads
@@ -317,7 +339,7 @@ func (im *Importer) manualOne(ctx context.Context, cfg *config.Config, a library
 }
 
 func (im *Importer) manualInfo(profile, kind, original string, r *parse.Result, override *parse.Quality, releaseTitle string) grabInfo {
-	info := grabInfo{Quality: r.Quality, Languages: r.Languages, Group: r.Group, ReleaseTitle: releaseTitle}
+	info := grabInfo{Quality: r.Quality, Languages: withOriginal(r.Languages, original), Group: r.Group, ReleaseTitle: releaseTitle}
 	if override != nil {
 		info.Quality = *override
 		info.Quality.Version = max(info.Quality.Version, 1)

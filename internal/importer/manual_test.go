@@ -2,6 +2,7 @@ package importer
 
 import (
 	"database/sql"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,5 +142,43 @@ func TestMediaInfoNames(t *testing.T) {
 	plan, err := e.im.RenamePlan(e.ctx, e.series)
 	if err != nil || len(plan) != 1 || plan[0].To != "Season 01/The Show (2024) - S01E01 - One [WEBDL-2160p]-NTb.mkv" {
 		t.Errorf("no media info: %+v %v", plan, err)
+	}
+}
+
+// A name without a language tag is the item's original language, as the
+// automatic import has it from the grab (AggregateLanguages); a TRaSH
+// "Language: Not Original" format must not match it.
+func TestManualImportOriginalLanguage(t *testing.T) {
+	e := newEnv(t)
+	dir := e.write("Some.Folder", map[string]int{
+		"The.Show.S01E05.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb.mkv":        1000,
+		"The.Show.S01E04.GERMAN.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb.mkv": 1000,
+	})
+	admin := library.Actor{ID: "admin", Name: "Ada"}
+	if _, err := e.im.ManualImport(e.ctx, admin, []ManualRequest{
+		{Path: filepath.Join(dir, "The.Show.S01E05.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb.mkv"), ItemID: e.series, EpisodeIDs: []int64{e.eps["1x5"]}},
+		{Path: filepath.Join(dir, "The.Show.S01E04.GERMAN.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb.mkv"), ItemID: e.series, EpisodeIDs: []int64{e.eps["1x4"]}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	langs := map[int64]string{}
+	for _, f := range e.files(e.series) {
+		var extra struct{ Languages []string }
+		json.Unmarshal([]byte(f.ParseJson), &extra)
+		langs[f.ID] = strings.Join(extra.Languages, ",")
+	}
+	if got := langs[e.episodeFile("1x5")]; got != "English" {
+		t.Errorf("untagged name: languages %q, want English", got)
+	}
+	if got := langs[e.episodeFile("1x4")]; got != "German" {
+		t.Errorf("tagged name: languages %q, want German", got)
+	}
+
+	r, _ := parse.Series("The.Show.S01E05.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb")
+	untagged := e.im.manualInfo("hd", "series", "English", r, nil, r.ReleaseTitle)
+	r.Languages = []string{"English"}
+	english := e.im.manualInfo("hd", "series", "English", r, nil, r.ReleaseTitle)
+	if untagged.Score != english.Score {
+		t.Errorf("untagged score %d, want the English score %d", untagged.Score, english.Score)
 	}
 }
